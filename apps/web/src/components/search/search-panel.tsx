@@ -1,0 +1,288 @@
+"use client";
+// The five-tab search panel on the homepage and product pages.
+// Each tab is a plain GET form to /search/<tab>, so it works without JavaScript and a search can be bookmarked or shared.
+// With JavaScript, the fields are checked here first with the same rules the search page uses.
+import { useId, useRef, useState } from "react";
+import { AIRPORTS, airportLabel, findAirport } from "@/lib/airports";
+import {
+  addDays, CABINS, checkSearch, MAX_DAYS_AHEAD, SEARCH_TABS, type Errors, type Params, type SearchTab,
+} from "@/lib/search";
+
+type Props = {
+  today: string;
+  initialTab?: SearchTab;
+  initialValues?: Params;
+  initialErrors?: Errors;
+  /** Product pages show only their own tab. */
+  single?: boolean;
+};
+
+export function SearchPanel({ today, initialTab = "flights", initialValues = {}, initialErrors = {}, single = false }: Props) {
+  const [tab, setTab] = useState<SearchTab>(initialTab);
+  const [errors, setErrors] = useState<Partial<Record<SearchTab, Errors>>>({ [initialTab]: initialErrors });
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const id = useId();
+  const tabs = single ? SEARCH_TABS.filter((t) => t.key === initialTab) : SEARCH_TABS;
+
+  function onKeyDown(e: React.KeyboardEvent, index: number) {
+    const last = tabs.length - 1;
+    const next = e.key === "ArrowRight" ? (index === last ? 0 : index + 1)
+      : e.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+      : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    setTab(tabs[next]!.key);
+    tabRefs.current[next]?.focus();
+  }
+
+  function onSubmit(e: React.FormEvent<HTMLFormElement>, key: SearchTab) {
+    const params = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v)]));
+    const result = checkSearch(key, params, today);
+    setErrors((prev) => ({ ...prev, [key]: result.errors }));
+    const first = Object.keys(result.errors)[0];
+    if (first) {
+      e.preventDefault();
+      e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+    }
+  }
+
+  return (
+    <div className="rounded-xl bg-white text-slate-900 shadow-xl ring-1 ring-slate-900/5">
+      {single ? null : (
+        <div role="tablist" aria-label="What do you want to book?" className="flex overflow-x-auto border-b border-slate-200 px-2">
+          {tabs.map((t, i) => (
+            <button
+              key={t.key}
+              ref={(el) => { tabRefs.current[i] = el; }}
+              type="button"
+              role="tab"
+              id={`${id}-tab-${t.key}`}
+              aria-selected={tab === t.key}
+              aria-controls={`${id}-panel-${t.key}`}
+              tabIndex={tab === t.key ? 0 : -1}
+              onClick={() => setTab(t.key)}
+              onKeyDown={(e) => onKeyDown(e, i)}
+              className="shrink-0 border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-600 hover:text-slate-900 aria-selected:border-sky-700 aria-selected:text-sky-800"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {tabs.map((t) => {
+        const values = t.key === initialTab ? initialValues : {};
+        const err = errors[t.key] ?? {};
+        return (
+          <div
+            key={t.key}
+            role={single ? undefined : "tabpanel"}
+            id={`${id}-panel-${t.key}`}
+            aria-labelledby={single ? undefined : `${id}-tab-${t.key}`}
+            hidden={tab !== t.key}
+            className="p-4 sm:p-6"
+          >
+            <form method="get" action={`/search/${t.key}`} noValidate onSubmit={(e) => onSubmit(e, t.key)} aria-label={`Search ${t.label.toLowerCase()}`}>
+              {t.key === "flights" ? <FlightFields id={id} v={values} err={err} today={today} /> : null}
+              {t.key === "hotels" ? <HotelFields id={id} v={values} err={err} today={today} /> : null}
+              {t.key === "packages" ? <PackageFields id={id} v={values} err={err} today={today} /> : null}
+              {t.key === "activities" ? <ActivityFields id={id} v={values} err={err} today={today} /> : null}
+              {t.key === "transport" ? <TransportFields id={id} v={values} err={err} today={today} /> : null}
+            </form>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+type FieldsProps = { id: string; v: Params; err: Errors; today: string };
+
+function Field({ id, name, label, error, className = "", children }: {
+  id: string; name: string; label: string; error?: string; className?: string;
+  children: (props: { id: string; name: string; "aria-invalid"?: true; "aria-describedby"?: string; className: string }) => React.ReactNode;
+}) {
+  const fieldId = `${id}-${name}`;
+  return (
+    <div className={`flex min-w-0 flex-col gap-1 ${className}`}>
+      <label htmlFor={fieldId} className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</label>
+      {children({
+        id: fieldId,
+        name,
+        "aria-invalid": error ? true : undefined,
+        "aria-describedby": error ? `${fieldId}-error` : undefined,
+        className: "h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600",
+      })}
+      {error ? <p id={`${fieldId}-error`} className="text-sm text-red-700">{error}</p> : null}
+    </div>
+  );
+}
+
+function Count({ id, name, label, min, max, value, error }: { id: string; name: string; label: string; min: number; max: number; value: string | undefined; error?: string }) {
+  const options = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  return (
+    <Field id={id} name={name} label={label} error={error}>
+      {(p) => (
+        <select {...p} defaultValue={value ?? String(min)}>
+          {options.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      )}
+    </Field>
+  );
+}
+
+function SearchButton({ children = "Search" }: { children?: React.ReactNode }) {
+  return (
+    <button type="submit" className="h-11 rounded-md bg-orange-600 sm:mt-5 px-6 font-semibold text-white hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+      {children}
+    </button>
+  );
+}
+
+const lastDay = (today: string) => addDays(today, MAX_DAYS_AHEAD);
+
+function FlightFields({ id, v, err, today }: FieldsProps) {
+  const [trip, setTrip] = useState(v.trip === "oneway" ? "oneway" : "return");
+  const [depart, setDepart] = useState(v.depart ?? "");
+  const label = (code?: string) => {
+    if (!code) return "";
+    const a = findAirport(code);
+    return a ? airportLabel(a) : code;
+  };
+  const listId = `${id}-airports`;
+  return (
+    <div className="flex flex-col gap-4">
+      <fieldset className="flex gap-4 text-sm">
+        <legend className="sr-only">Trip type</legend>
+        {[["return", "Return"], ["oneway", "One-way"]].map(([value, text]) => (
+          <label key={value} className="flex items-center gap-2">
+            <input type="radio" name="trip" value={value} checked={trip === value} onChange={() => setTrip(value!)} className="accent-sky-700" />
+            {text}
+          </label>
+        ))}
+      </fieldset>
+      <datalist id={listId}>
+        {AIRPORTS.map((a) => <option key={a.code} value={airportLabel(a)}>{a.country}</option>)}
+      </datalist>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field id={id} name="from" label="From" error={err.from}>
+          {(p) => <input {...p} list={listId} defaultValue={label(v.from)} placeholder="City or airport code" autoComplete="off" />}
+        </Field>
+        <Field id={id} name="to" label="To" error={err.to}>
+          {(p) => <input {...p} list={listId} defaultValue={label(v.to)} placeholder="City or airport code" autoComplete="off" />}
+        </Field>
+        <Field id={id} name="depart" label="Depart" error={err.depart}>
+          {(p) => <input {...p} type="date" min={today} max={lastDay(today)} value={depart} onChange={(e) => setDepart(e.target.value)} />}
+        </Field>
+        {trip === "return" ? (
+          <Field id={id} name="return" label="Return" error={err.return}>
+            {(p) => <input {...p} type="date" min={depart || today} max={lastDay(today)} defaultValue={v.return} />}
+          </Field>
+        ) : null}
+      </div>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Count id={id} name="adults" label="Adults (12+)" min={1} max={9} value={v.adults} error={err.adults} />
+        <Count id={id} name="children" label="Children (2–11)" min={0} max={8} value={v.children} error={err.children} />
+        <Count id={id} name="infants" label="Infants (under 2)" min={0} max={9} value={v.infants} error={err.infants} />
+        <Field id={id} name="cabin" label="Cabin" error={err.cabin}>
+          {(p) => (
+            <select {...p} defaultValue={v.cabin ?? "economy"}>
+              {Object.entries(CABINS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+          )}
+        </Field>
+        <SearchButton>Search flights</SearchButton>
+      </div>
+    </div>
+  );
+}
+
+function HotelFields({ id, v, err, today }: FieldsProps) {
+  const [checkin, setCheckin] = useState(v.checkin ?? "");
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+        <Field id={id} name="destination" label="Destination" error={err.destination}>
+          {(p) => <input {...p} defaultValue={v.destination} placeholder="City, area or hotel name" maxLength={100} />}
+        </Field>
+        <Field id={id} name="checkin" label="Check-in" error={err.checkin}>
+          {(p) => <input {...p} type="date" min={today} max={lastDay(today)} value={checkin} onChange={(e) => setCheckin(e.target.value)} />}
+        </Field>
+        <Field id={id} name="checkout" label="Check-out" error={err.checkout}>
+          {(p) => <input {...p} type="date" min={checkin ? addDays(checkin, 1) : addDays(today, 1)} max={addDays(lastDay(today), 30)} defaultValue={v.checkout} />}
+        </Field>
+      </div>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Count id={id} name="rooms" label="Rooms" min={1} max={8} value={v.rooms} error={err.rooms} />
+        <Count id={id} name="adults" label="Adults" min={1} max={16} value={v.adults ?? "2"} error={err.adults} />
+        <Count id={id} name="children" label="Children" min={0} max={8} value={v.children} error={err.children} />
+        <SearchButton>Search hotels</SearchButton>
+      </div>
+    </div>
+  );
+}
+
+function PackageFields({ id, v, err, today }: FieldsProps) {
+  // The next 12 months, starting with this one.
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(`${today.slice(0, 7)}-01T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + i);
+    return { value: d.toISOString().slice(0, 7), text: d.toLocaleDateString("en-MY", { month: "long", year: "numeric", timeZone: "UTC" }) };
+  });
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+      <Field id={id} name="destination" label="Where to?" error={err.destination}>
+        {(p) => <input {...p} defaultValue={v.destination} placeholder="Country or city, for example Japan" maxLength={100} />}
+      </Field>
+      <Field id={id} name="month" label="When" error={err.month}>
+        {(p) => (
+          <select {...p} defaultValue={v.month ?? ""}>
+            <option value="">Any month</option>
+            {months.map((m) => <option key={m.value} value={m.value}>{m.text}</option>)}
+          </select>
+        )}
+      </Field>
+      <Count id={id} name="travellers" label="Travellers" min={1} max={20} value={v.travellers ?? "2"} error={err.travellers} />
+      <SearchButton>Find packages</SearchButton>
+    </div>
+  );
+}
+
+function ActivityFields({ id, v, err, today }: FieldsProps) {
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
+      <Field id={id} name="destination" label="Where?" error={err.destination}>
+        {(p) => <input {...p} defaultValue={v.destination} placeholder="City or attraction" maxLength={100} />}
+      </Field>
+      <Field id={id} name="date" label="Date (optional)" error={err.date}>
+        {(p) => <input {...p} type="date" min={today} max={lastDay(today)} defaultValue={v.date} />}
+      </Field>
+      <Count id={id} name="participants" label="People" min={1} max={20} value={v.participants ?? "2"} error={err.participants} />
+      <SearchButton>Find activities</SearchButton>
+    </div>
+  );
+}
+
+function TransportFields({ id, v, err, today }: FieldsProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field id={id} name="pickup" label="Pick-up" error={err.pickup}>
+          {(p) => <input {...p} defaultValue={v.pickup} placeholder="Airport, hotel or address" maxLength={100} />}
+        </Field>
+        <Field id={id} name="dropoff" label="Drop-off" error={err.dropoff}>
+          {(p) => <input {...p} defaultValue={v.dropoff} placeholder="Airport, hotel or address" maxLength={100} />}
+        </Field>
+      </div>
+      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field id={id} name="date" label="Date" error={err.date}>
+          {(p) => <input {...p} type="date" min={today} max={lastDay(today)} defaultValue={v.date} />}
+        </Field>
+        <Field id={id} name="time" label="Time" error={err.time}>
+          {(p) => <input {...p} type="time" step={900} defaultValue={v.time ?? "10:00"} />}
+        </Field>
+        <Count id={id} name="passengers" label="Passengers" min={1} max={40} value={v.passengers ?? "2"} error={err.passengers} />
+        <SearchButton>Search transport</SearchButton>
+      </div>
+    </div>
+  );
+}
