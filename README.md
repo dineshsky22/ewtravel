@@ -12,12 +12,14 @@ Website, staff admin, API and mobile apps for EW Travel (ewtravel.my).
 
 ## Run it
 
-Needs Node 22 or newer.
+Needs Node 22.18 or newer (scripts run TypeScript directly).
 
 ```sh
 npm install
 cp apps/web/.env.example apps/web/.env
 npm run db:migrate
+npm run db:seed      # staff roles and permissions
+npm run admin:create -- --email you@example.com --name "Your Name"   # first super admin, prints a temporary password
 npm run dev          # http://localhost:3000
 npm run dev:https    # https://localhost:3000, self-signed, so the browser warns
 ```
@@ -27,6 +29,10 @@ Only one process can use it at a time: stop the dev server before running `db:mi
 Staging and production need a real PostgreSQL `DATABASE_URL`.
 
 Health check: `/api/v1/health`
+
+- Website accounts: `/signup`, `/login`, `/account`. Staff admin: `/admin` (staff accounts only).
+- App sign-in API: see [apps/web/src/app/api/v1/auth/README.md](apps/web/src/app/api/v1/auth/README.md).
+- No email service is connected yet, so emails (password reset, staff invites, email confirmation) are printed in the dev server log.
 
 ## Change the database
 

@@ -8,6 +8,13 @@
       "when": 1797490016016,
       "tag": "0000_safe_daimon_hellstrom",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797574998983,
+      "tag": "0001_auth_tokens_and_role_details",
+      "breakpoints": true
     }
   ]
 }

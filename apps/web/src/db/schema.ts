@@ -45,13 +45,31 @@ export const sessions = pgTable("sessions", {
   tokenHash: text().notNull().unique(),
   platform: clientPlatform().notNull(),
   expiresAt: at().notNull(),
+  lastSeenAt: at(),
+  ip: inet(),
+  userAgent: text(),
   createdAt: createdAt(),
 }, (t) => [index().on(t.userId)]);
 
+export const authTokenPurpose = pgEnum("auth_token_purpose", ["password_reset", "email_verify"]);
+
+/** One-time links sent by email. Only the hash is stored; a token works once and expires. */
+export const authTokens = pgTable("auth_tokens", {
+  id: id(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  purpose: authTokenPurpose().notNull(),
+  tokenHash: text().notNull().unique(),
+  expiresAt: at().notNull(),
+  usedAt: at(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.userId, t.purpose)]);
+
+/** Roles and their permissions are defined in src/lib/auth/permissions.ts and synced by `npm run db:seed`. */
 export const roles = pgTable("roles", {
   id: id(),
   key: text().notNull().unique(),
   name: text().notNull(),
+  description: text(),
 });
 
 export const rolePermissions = pgTable("role_permissions", {

@@ -70,15 +70,26 @@ Limits to build for, from Stripe's documentation on that date:
 - FPX refunds can take up to 6 weeks. Show them as `processing` until Stripe's webhook confirms.
 - Touch 'n Go is behind a waitlist for Malaysian accounts. Do not promise it yet.
 
-## Tables now in the database (17)
+## Tables now in the database (18)
 
 | Area | Tables |
 | --- | --- |
-| People and access | `users`, `sessions`, `roles`, `role_permissions`, `user_roles`, `audit_logs` |
+| People and access | `users`, `sessions`, `auth_tokens`, `roles`, `role_permissions`, `user_roles`, `audit_logs` |
 | Catalogue | `suppliers`, `products`, `product_translations` |
 | Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases` |
 | Payments | `payments`, `payment_events`, `refunds` |
 | Files | `files` |
+
+## Accounts and staff access
+
+- One `users` table for customers and staff, told apart by `kind`. Staff permissions come only from roles; a customer never gets any, even with a role attached by mistake.
+- Passwords are hashed with scrypt. Session tokens and email-link tokens are random and stored only as a SHA-256 hash.
+- Website sessions use an HttpOnly cookie; the apps send `Authorization: Bearer <token>`. Customers stay signed in 30 days, staff 12 hours.
+- `auth_tokens` holds one-time links: password reset (1 hour), email confirmation (7 days) and staff invites (3 days). A link works once, and only the newest of each kind works.
+- After 5 wrong passwords in 15 minutes an email is locked for the rest of the 15 minutes. A password reset or a successful login clears the count. Failures are counted from `audit_logs`.
+- Roles and their permissions are defined in `src/lib/auth/permissions.ts` and written to the database by `npm run db:seed`, so every change is reviewed in code.
+- A staff member can give or remove only roles whose permissions they already hold. Only a super admin can give, remove or suspend a super admin. Nobody can change their own roles or status.
+- Suspending an account signs it out everywhere. Every sign-in, failed sign-in, password change, role change and status change is written to `audit_logs`.
 
 ## Tables added with later tasks
 
