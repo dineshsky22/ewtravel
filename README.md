@@ -1,0 +1,35 @@
+# EW Travel
+
+Website, staff admin, API and mobile apps for EW Travel (ewtravel.my).
+
+## Architecture
+
+- **`apps/web`**: Next.js and TypeScript. Holds the website, the staff admin and the API (`/api/v1`).
+  This is the one central backend.
+- **`apps/mobile`** (added with the mobile task): one Expo / React Native codebase for iOS and Android.
+  It only talks to `/api/v1`, never to the database.
+- **Database**: PostgreSQL through Drizzle. See [docs/database-design.md](docs/database-design.md).
+
+## Run it
+
+Needs Node 22 or newer.
+
+```sh
+npm install
+cp apps/web/.env.example apps/web/.env
+npm run db:migrate
+npm run dev          # http://localhost:3000
+npm run dev:https    # https://localhost:3000, self-signed, so the browser warns
+```
+
+Local development uses an embedded Postgres in `apps/web/.data`, so there is no database to install.
+Only one process can use it at a time: stop the dev server before running `db:migrate`.
+Staging and production need a real PostgreSQL `DATABASE_URL`.
+
+Health check: `/api/v1/health`
+
+## Change the database
+
+1. Edit `apps/web/src/db/schema.ts`.
+2. Run `npm run db:generate`, then read the new SQL in `apps/web/drizzle`.
+3. Run `npm run db:migrate`.

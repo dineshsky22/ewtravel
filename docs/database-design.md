@@ -1,0 +1,101 @@
+# Database design
+
+One PostgreSQL database serves the website, the iOS app, the Android app and the staff admin.
+The code for it is `apps/web/src/db/schema.ts`; migrations are in `apps/web/drizzle`.
+
+**Basis:** written from specification 8 (sections 1 to 11, the copy we have) and the task scopes
+dated 17 to 30 December 2026. Specifications 1 to 7, the rest of 8 and the Payment Gateway &
+Financial Management specification still have to be checked against it.
+
+## How the core fits together
+
+```mermaid
+erDiagram
+  users ||--o{ sessions : "logs in with"
+  users }o--o{ roles : "staff have"
+  roles ||--o{ role_permissions : grants
+  suppliers ||--o{ products : provides
+  products ||--o{ product_translations : "en / ms text"
+  users ||--o{ bookings : makes
+  bookings ||--|{ booking_items : contains
+  products |o--o{ booking_items : "booked as"
+  suppliers |o--o{ booking_items : fulfils
+  bookings ||--o{ travellers : for
+  bookings ||--o{ payments : "paid by"
+  bookings ||--o{ booking_cases : "change / cancel"
+  payments ||--o{ payment_events : "webhooks"
+  payments ||--o{ refunds : "refunded by"
+```
+
+`audit_logs` and `files` can point at any record, so they are not drawn.
+
+## Rules
+
+1. **Payment and booking are separate.** `bookings.status`, `bookings.payment_status` and
+   `booking_items.fulfilment_status` are three fields. A paid flight is not ticketed until the
+   supplier issues it and the item becomes `issued`.
+2. **Money is whole sen** (`bigint`) with a currency code. RM 125.50 is `12550`. No floats.
+3. **No double charge.** `payments.idempotency_key` is unique, and so is each webhook
+   (`payment_events.gateway` + `event_id`).
+4. **No card details.** Only the gateway's reference is stored.
+5. **Passport numbers are encrypted** by the app before saving, and never logged. The encryption
+   code comes with the Flights 2 task.
+6. **A booking keeps what was sold.** `booking_items.snapshot` holds the fare, room, inclusions and
+   cancellation policy at the time of booking, so later product edits do not change it.
+7. **Live search results are not products.** `products` holds what staff publish. Flight and hotel
+   results from a supplier API are copied into the snapshot only when booked.
+8. **Suppliers have one of three connections:** `api`, `affiliate` or `manual`. Secrets stay in
+   environment variables, not in the database.
+9. **Staff and customers share `users`**, told apart by `kind`. Staff access comes from permissions
+   on roles, not from role names in code.
+10. **Times are stored in UTC** and shown in the right local time. Flight times also keep the airport's
+    local time in the snapshot.
+
+## Payment gateway: Stripe
+
+Chosen on 17 December 2026. The tables need no change: `payments.gateway` is `stripe`,
+`gateway_reference` is the PaymentIntent ID and `payment_events.event_id` is the Stripe event ID.
+
+Limits to build for, from Stripe's documentation on that date:
+
+| Method | Limit per payment | Refund window |
+| --- | --- | --- |
+| FPX, personal banking | RM 1 to RM 30,000 | 180 days |
+| FPX, business banking | RM 2 to RM 1,000,000 | 180 days |
+| GrabPay | Not listed | 90 days |
+
+- Trips are often booked further ahead than the refund window. Staff need a way to record a refund
+  made by bank transfer.
+- FPX and GrabPay cannot be charged again automatically, so the customer must pay a balance themselves.
+- FPX refunds can take up to 6 weeks. Show them as `processing` until Stripe's webhook confirms.
+- Touch 'n Go is behind a waitlist for Malaysian accounts. Do not promise it yet.
+
+## Tables now in the database (17)
+
+| Area | Tables |
+| --- | --- |
+| People and access | `users`, `sessions`, `roles`, `role_permissions`, `user_roles`, `audit_logs` |
+| Catalogue | `suppliers`, `products`, `product_translations` |
+| Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases` |
+| Payments | `payments`, `payment_events`, `refunds` |
+| Files | `files` |
+
+## Tables added with later tasks
+
+| Task | Planned tables |
+| --- | --- |
+| Homepage content | `banners`, `destinations`, `offers`, `testimonials`, `articles`, `site_settings` |
+| SOS numbers | `countries`, `emergency_contacts` (official source and verified date required before publishing), `embassies` |
+| Holiday packages | `package_departures`, `package_days`, `package_prices` |
+| Hotels (staff-managed) | `hotel_rooms`, `hotel_rates` |
+| Promotions | `promotions`, `promotion_uses` |
+| Corporate enquiries | `organisations`, `enquiries` |
+| Corporate accounts and approvals | `organisation_members`, `travel_requests`, `approval_steps`, `approvals` |
+| Quotations | `quotations`, `quotation_versions`, `quotation_lines` (old versions are never overwritten) |
+| RFQ and tenders | `tenders`, `tender_tasks` |
+| Groups and delegations | `travel_groups`, `group_members`, `room_allocations` |
+| Mobile app | `push_devices`, `notifications` |
+| AI assistant | `chat_sessions`, `chat_messages` |
+
+When corporate tables arrive, `bookings` gains nullable `organisation_id`, `quotation_id` and
+`project_reference` columns.

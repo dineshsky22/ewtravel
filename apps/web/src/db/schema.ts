@@ -1,0 +1,285 @@
+// Central database for the website, iOS and Android.
+// Design notes and the planned tables for later modules: docs/database-design.md
+import { sql } from "drizzle-orm";
+import {
+  bigint, boolean, check, date, index, inet, integer, jsonb, pgEnum, pgTable,
+  primaryKey, text, timestamp, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
+
+const id = () => uuid().primaryKey().defaultRandom();
+const at = () => timestamp({ withTimezone: true });
+const createdAt = () => at().notNull().defaultNow();
+const updatedAt = () => at().notNull().defaultNow().$onUpdate(() => new Date());
+/** Amounts are whole sen (or the currency's minor unit). Never use floats for money. */
+const money = () => bigint({ mode: "number" });
+const currency = () => text().notNull().default("MYR");
+
+// ---------- People and access ----------
+
+export const userKind = pgEnum("user_kind", ["customer", "staff"]);
+export const userStatus = pgEnum("user_status", ["active", "suspended", "deleted"]);
+export const clientPlatform = pgEnum("client_platform", ["web", "ios", "android"]);
+
+export const users = pgTable("users", {
+  id: id(),
+  kind: userKind().notNull().default("customer"),
+  email: text().notNull(),
+  passwordHash: text(),
+  fullName: text().notNull(),
+  phone: text(),
+  locale: text().notNull().default("en"),
+  currency: currency(),
+  status: userStatus().notNull().default("active"),
+  emailVerifiedAt: at(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex("users_email_key").on(sql`lower(${t.email})`),
+  check("users_locale_check", sql`${t.locale} in ('en', 'ms')`),
+]);
+
+export const sessions = pgTable("sessions", {
+  id: id(),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  /** SHA-256 of the token. The token itself is never stored. */
+  tokenHash: text().notNull().unique(),
+  platform: clientPlatform().notNull(),
+  expiresAt: at().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.userId)]);
+
+export const roles = pgTable("roles", {
+  id: id(),
+  key: text().notNull().unique(),
+  name: text().notNull(),
+});
+
+export const rolePermissions = pgTable("role_permissions", {
+  roleId: uuid().notNull().references(() => roles.id, { onDelete: "cascade" }),
+  /** For example "bookings.read" or "payments.refund". */
+  permission: text().notNull(),
+}, (t) => [primaryKey({ columns: [t.roleId, t.permission] })]);
+
+export const userRoles = pgTable("user_roles", {
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  roleId: uuid().notNull().references(() => roles.id, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.userId, t.roleId] })]);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: id(),
+  actorId: uuid().references(() => users.id),
+  action: text().notNull(),
+  entityType: text().notNull(),
+  entityId: text().notNull(),
+  before: jsonb(),
+  after: jsonb(),
+  ip: inet(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.entityType, t.entityId), index().on(t.createdAt)]);
+
+// ---------- Suppliers and products ----------
+
+export const productType = pgEnum("product_type", ["flight", "hotel", "package", "activity", "transport"]);
+export const supplierConnection = pgEnum("supplier_connection", ["api", "affiliate", "manual"]);
+export const productStatus = pgEnum("product_status", ["draft", "published", "archived"]);
+export const bookingMode = pgEnum("booking_mode", ["book_now", "quote", "enquire"]);
+
+export const suppliers = pgTable("suppliers", {
+  id: id(),
+  name: text().notNull(),
+  connection: supplierConnection().notNull(),
+  productTypes: productType().array().notNull(),
+  contactName: text(),
+  contactEmail: text(),
+  contactPhone: text(),
+  /** Non-secret settings only. API keys live in environment secrets. */
+  settings: jsonb().notNull().default({}),
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Products that staff publish. Live API results (flights, hotel rates) are not stored here. */
+export const products = pgTable("products", {
+  id: id(),
+  type: productType().notNull(),
+  slug: text().notNull().unique(),
+  status: productStatus().notNull().default("draft"),
+  supplierId: uuid().references(() => suppliers.id),
+  bookingMode: bookingMode().notNull().default("book_now"),
+  priceFrom: money(),
+  currency: currency(),
+  /** Fields that only one product type has. Validated in code per type. */
+  details: jsonb().notNull().default({}),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.type, t.status),
+  check("products_price_check", sql`${t.priceFrom} >= 0`),
+]);
+
+export const productTranslations = pgTable("product_translations", {
+  productId: uuid().notNull().references(() => products.id, { onDelete: "cascade" }),
+  locale: text().notNull(),
+  title: text().notNull(),
+  summary: text(),
+  description: text(),
+}, (t) => [primaryKey({ columns: [t.productId, t.locale] })]);
+
+// ---------- Bookings ----------
+
+export const bookingStatus = pgEnum("booking_status", [
+  "draft", "pending", "confirmed", "completed", "cancelled", "failed",
+]);
+export const paymentStatus = pgEnum("payment_status", [
+  "unpaid", "deposit_paid", "paid", "partially_refunded", "refunded",
+]);
+export const fulfilmentStatus = pgEnum("fulfilment_status", [
+  "pending", "requested", "confirmed", "issued", "failed", "cancelled",
+]);
+export const bookingSource = pgEnum("booking_source", ["web", "ios", "android", "staff"]);
+
+export const bookings = pgTable("bookings", {
+  id: id(),
+  reference: text().notNull().unique(),
+  customerId: uuid().references(() => users.id),
+  /** Set when staff made the booking for the customer. */
+  createdByStaffId: uuid().references(() => users.id),
+  source: bookingSource().notNull(),
+  contactName: text().notNull(),
+  contactEmail: text().notNull(),
+  contactPhone: text(),
+  // Two separate statuses: a successful payment never confirms a booking by itself.
+  status: bookingStatus().notNull().default("draft"),
+  paymentStatus: paymentStatus().notNull().default("unpaid"),
+  currency: currency(),
+  totalAmount: money().notNull(),
+  depositAmount: money(),
+  balanceDueOn: date(),
+  /** Last time the price was rechecked with the supplier. */
+  priceCheckedAt: at(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.customerId),
+  index().on(t.status, t.createdAt),
+  check("bookings_amount_check",
+    sql`${t.totalAmount} >= 0 and (${t.depositAmount} is null or ${t.depositAmount} between 0 and ${t.totalAmount})`),
+]);
+
+export const bookingItems = pgTable("booking_items", {
+  id: id(),
+  bookingId: uuid().notNull().references(() => bookings.id),
+  type: productType().notNull(),
+  productId: uuid().references(() => products.id),
+  supplierId: uuid().references(() => suppliers.id),
+  supplierReference: text(),
+  /** "issued" means the ticket or voucher exists. */
+  fulfilmentStatus: fulfilmentStatus().notNull().default("pending"),
+  title: text().notNull(),
+  startsAt: at(),
+  endsAt: at(),
+  quantity: integer().notNull().default(1),
+  amount: money().notNull(),
+  /** What the customer agreed to: fare, room, inclusions, cancellation policy. */
+  snapshot: jsonb().notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.bookingId),
+  check("booking_items_amount_check", sql`${t.amount} >= 0 and ${t.quantity} > 0`),
+]);
+
+export const travellers = pgTable("travellers", {
+  id: id(),
+  bookingId: uuid().notNull().references(() => bookings.id, { onDelete: "cascade" }),
+  fullName: text().notNull(),
+  dateOfBirth: date(),
+  nationality: text(),
+  /** Encrypted in the app (AES-256-GCM) before it is saved. Never log it. */
+  passportNumberEncrypted: text(),
+  passportExpiresOn: date(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.bookingId)]);
+
+export const caseKind = pgEnum("case_kind", ["cancellation", "change"]);
+export const caseStatus = pgEnum("case_status", ["open", "in_progress", "approved", "rejected", "closed"]);
+
+export const bookingCases = pgTable("booking_cases", {
+  id: id(),
+  caseNumber: text().notNull().unique(),
+  bookingId: uuid().notNull().references(() => bookings.id),
+  kind: caseKind().notNull(),
+  status: caseStatus().notNull().default("open"),
+  message: text().notNull(),
+  assignedToId: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.bookingId), index().on(t.status)]);
+
+// ---------- Payments ----------
+
+export const paymentPurpose = pgEnum("payment_purpose", ["full", "deposit", "balance"]);
+export const paymentState = pgEnum("payment_state", ["created", "pending", "succeeded", "failed", "expired"]);
+export const refundState = pgEnum("refund_state", ["requested", "approved", "processing", "succeeded", "failed", "rejected"]);
+
+/** Card details are never stored, only the gateway's reference. */
+export const payments = pgTable("payments", {
+  id: id(),
+  bookingId: uuid().notNull().references(() => bookings.id),
+  purpose: paymentPurpose().notNull(),
+  state: paymentState().notNull().default("created"),
+  amount: money().notNull(),
+  currency: currency(),
+  gateway: text().notNull(),
+  method: text(),
+  gatewayReference: text(),
+  /** Stops a double click or retry from charging twice. */
+  idempotencyKey: text().notNull().unique(),
+  paidAt: at(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.bookingId),
+  uniqueIndex("payments_gateway_reference_key").on(t.gateway, t.gatewayReference),
+  check("payments_amount_check", sql`${t.amount} > 0`),
+]);
+
+/** Every webhook received. The unique key makes a repeated webhook harmless. */
+export const paymentEvents = pgTable("payment_events", {
+  id: id(),
+  gateway: text().notNull(),
+  eventId: text().notNull(),
+  paymentId: uuid().references(() => payments.id),
+  payload: jsonb().notNull(),
+  processedAt: at(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("payment_events_event_key").on(t.gateway, t.eventId)]);
+
+export const refunds = pgTable("refunds", {
+  id: id(),
+  paymentId: uuid().notNull().references(() => payments.id),
+  caseId: uuid().references(() => bookingCases.id),
+  amount: money().notNull(),
+  state: refundState().notNull().default("requested"),
+  reason: text(),
+  gatewayReference: text(),
+  approvedById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.paymentId), check("refunds_amount_check", sql`${t.amount} > 0`)]);
+
+// ---------- Files ----------
+
+/** Uploads and generated PDFs. The bytes sit in private storage, not in the database. */
+export const files = pgTable("files", {
+  id: id(),
+  storageKey: text().notNull().unique(),
+  originalName: text().notNull(),
+  mimeType: text().notNull(),
+  sizeBytes: bigint({ mode: "number" }).notNull(),
+  entityType: text().notNull(),
+  entityId: uuid().notNull(),
+  uploadedById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.entityType, t.entityId)]);
