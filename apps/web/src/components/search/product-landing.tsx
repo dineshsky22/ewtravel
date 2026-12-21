@@ -1,5 +1,10 @@
+import { ProductCard } from "@/components/product-card";
 import { SearchPanel } from "@/components/search/search-panel";
-import { SEARCH_TABS, todayMY, type SearchTab } from "@/lib/search";
+import { listProducts } from "@/lib/content/items";
+import { getSettings, textReader } from "@/lib/content/settings";
+import { makeT } from "@/lib/i18n";
+import { getLocale } from "@/lib/locale";
+import { todayMY, type SearchTab } from "@/lib/search";
 
 const HEADINGS: Record<SearchTab, string> = {
   flights: "Search flights",
@@ -9,20 +14,29 @@ const HEADINGS: Record<SearchTab, string> = {
   transport: "Airport transfers and transport",
 };
 
-/** The page behind each main menu link: its own search form, with room for featured products later. */
-export function ProductLanding({ tab }: { tab: SearchTab }) {
-  const info = SEARCH_TABS.find((t) => t.key === tab)!;
+/** The page behind each main menu link: its own search form, then the products staff have published. */
+export async function ProductLanding({ tab }: { tab: SearchTab }) {
+  const [locale, settings, products] = await Promise.all([getLocale(), getSettings(), listProducts({ type: tab })]);
+  const t = makeT(locale);
   return (
     <main id="main">
-      <section className="bg-gradient-to-br from-sky-900 to-sky-700 text-white">
+      <section className="bg-gradient-to-br from-sky-900 to-sky-700">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-12 sm:px-6">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{HEADINGS[tab]}</h1>
-            <p className="mt-2 text-sky-100">{info.blurb}</p>
+          <div className="text-white">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t(HEADINGS[tab])}</h1>
+            <p className="mt-2 text-sky-100">{textReader(settings, locale)(tab)}</p>
           </div>
-          <SearchPanel today={todayMY()} initialTab={tab} single />
+          <SearchPanel today={todayMY()} locale={locale} initialTab={tab} single />
         </div>
       </section>
+      {products.length ? (
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6" aria-labelledby="available">
+          <h2 id="available" className="text-2xl font-semibold">{t("Available now")}</h2>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {products.map((p) => <li key={p.id}><ProductCard product={p} locale={locale} /></li>)}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

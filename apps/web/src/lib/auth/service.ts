@@ -5,6 +5,7 @@ import { and, count, eq, gt, inArray, isNull, max, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { auditLogs, authTokens, rolePermissions, roles, sessions, userRoles, users } from "@/db/schema";
 import { audit } from "@/lib/audit";
+import { linkBookingsByEmail } from "@/lib/bookings/service";
 import { sendMail, siteUrl } from "@/lib/mailer";
 import type { RequestInfo } from "@/lib/request-info";
 import { burnPasswordCheck, hashPassword, hashToken, newToken, verifyPassword } from "./crypto";
@@ -216,6 +217,7 @@ export async function verifyEmail(token: string) {
   const userId = await consumeToken(token, "email_verify");
   if (!userId) return false;
   await getDb().update(users).set({ emailVerifiedAt: new Date() }).where(and(eq(users.id, userId), isNull(users.emailVerifiedAt)));
+  await linkBookingsByEmail(userId);
   await audit({ actorId: userId, action: "auth.email_verified", entityType: "user", entityId: userId });
   return true;
 }
@@ -245,6 +247,7 @@ export async function resetPassword(token: string, password: string, info: Reque
   await getDb().update(users)
     .set({ passwordHash, emailVerifiedAt: sql`coalesce(${users.emailVerifiedAt}, now())` })
     .where(eq(users.id, userId));
+  await linkBookingsByEmail(userId);
   await revokeAllSessions(userId);
   await audit({ actorId: userId, action: "auth.password_reset", entityType: "user", entityId: userId, ip: info.ip });
   return true;

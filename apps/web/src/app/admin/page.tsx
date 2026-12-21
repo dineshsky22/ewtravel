@@ -30,7 +30,6 @@ export default async function AdminHome() {
           </div>
         ))}
       </div>
-      <p className="text-sm text-slate-500">Bookings, payments, products and content pages are added with their own tasks.</p>
     </div>
   );
 }

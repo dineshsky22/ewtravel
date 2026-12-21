@@ -8,6 +8,10 @@ export const metadata: Metadata = { title: "Staff admin | EW Travel" };
 
 const NAV: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: "Dashboard", permission: "admin.access" },
+  { href: "/admin/bookings", label: "Bookings", permission: "bookings.read" },
+  { href: "/admin/cases", label: "Requests", permission: "cases.manage" },
+  { href: "/admin/products", label: "Products", permission: "products.manage" },
+  { href: "/admin/content", label: "Homepage content", permission: "content.manage" },
   { href: "/admin/users?kind=customer", label: "Customers", permission: "users.read" },
   { href: "/admin/users?kind=staff", label: "Staff", permission: "users.read" },
   { href: "/admin/roles", label: "Roles", permission: "admin.access" },

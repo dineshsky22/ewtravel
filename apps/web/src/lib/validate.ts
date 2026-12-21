@@ -51,6 +51,21 @@ export function hasErrors(errors: FieldErrors): boolean {
 /** Only same-site paths, so a login link cannot send people to another website. */
 export function safeNextPath(value: unknown, fallback: string): string {
   const path = text(value);
-  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return fallback;
+  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\") || /[\u0000-\u001f]/.test(path)) return fallback;
   return path;
+}
+
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+
+/** A page on this site or an https address. Anything else, such as "javascript:", is refused. Empty gives null. */
+export function checkLink(value: unknown, errors: FieldErrors, field: string): string | null {
+  const link = text(value);
+  if (!link) return null;
+  const internal = safeNextPath(link, "") === link;
+  if (link.length > 500 || (!internal && !(link.startsWith("https://") && URL.canParse(link)))) {
+    errors[field] = "Use a page on this site, for example /packages, or an address that starts with https://.";
+  }
+  return link;
 }

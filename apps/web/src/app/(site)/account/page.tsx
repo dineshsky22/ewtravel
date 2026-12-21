@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { logOut } from "@/app/actions/auth";
 import { FormMessage } from "@/components/form";
 import { requireUser } from "@/lib/auth/current";
@@ -32,7 +33,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">My bookings</h2>
-        <p className="text-slate-600">You have no bookings yet.</p>
+        <Link href="/account/bookings" className="self-start text-sky-800 underline">See my bookings</Link>
       </section>
 
       <section className="flex flex-col gap-4">

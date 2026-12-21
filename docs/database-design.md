@@ -70,7 +70,7 @@ Limits to build for, from Stripe's documentation on that date:
 - FPX refunds can take up to 6 weeks. Show them as `processing` until Stripe's webhook confirms.
 - Touch 'n Go is behind a waitlist for Malaysian accounts. Do not promise it yet.
 
-## Tables now in the database (18)
+## Tables now in the database (20)
 
 | Area | Tables |
 | --- | --- |
@@ -79,6 +79,7 @@ Limits to build for, from Stripe's documentation on that date:
 | Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases` |
 | Payments | `payments`, `payment_events`, `refunds` |
 | Files | `files` |
+| Website content | `content_items`, `site_settings` |
 
 ## Accounts and staff access
 
@@ -91,11 +92,32 @@ Limits to build for, from Stripe's documentation on that date:
 - A staff member can give or remove only roles whose permissions they already hold. Only a super admin can give, remove or suspend a super admin. Nobody can change their own roles or status.
 - Suspending an account signs it out everywhere. Every sign-in, failed sign-in, password change, role change and status change is written to `audit_logs`.
 
+## Booking engine
+
+All five modules book through `src/lib/bookings/service.ts`, online and by staff.
+
+- **Price recheck.** The form carries the price the person saw. The supplier is asked again before saving, and a different price is shown first.
+- **No double booking.** `bookings.submission_key` is unique per opened form, and each item is claimed before it is sent to a supplier.
+- **Suppliers** are in `src/lib/suppliers`. A new API supplier needs one adapter file and one line in `index.ts`; its name goes in `suppliers.settings.adapter`. The `test` adapter is off in production.
+- **Sending to the supplier** is `fulfilBooking()`. Staff press a button now. The payment webhook should call the same function once a payment succeeds.
+- **A booking becomes `confirmed`** when every item is `confirmed` or `issued`. The PDF voucher exists only from then on.
+- **No answer from a supplier** leaves the item `requested`. Staff check with the supplier first, because the booking may exist.
+- **Staff bookings** join a customer's account only when that email is confirmed. Otherwise a stranger who signed up with the address would see the trip.
+- **Requests** (`booking_cases`) get a case number, one open request of each kind per booking. Approving a cancellation cancels the booking; refunds come with the payments task.
+- The voucher uses the PDF's built-in Latin fonts. Names in other scripts print as `?`, so the form asks for the name on the passport or IC.
+
+## Website content
+
+- `content_items` holds banners, offers, destinations, reasons, testimonials and articles, one row each, in English and Bahasa Malaysia. One table replaced the five planned ones because the fields are the same.
+- `site_settings` holds homepage texts, section order, social links, SEO and the analytics ID. Defaults are in `src/lib/content`.
+- Publish and expiry times are Malaysia time in the admin and take effect without a release.
+- Uploaded images are in `UPLOADS_DIR`. On a server this must be a disk that survives a new release and is backed up.
+- Analytics loads only after the visitor allows it, and never on pages whose address carries a token.
+
 ## Tables added with later tasks
 
 | Task | Planned tables |
 | --- | --- |
-| Homepage content | `banners`, `destinations`, `offers`, `testimonials`, `articles`, `site_settings` |
 | SOS numbers | `countries`, `emergency_contacts` (official source and verified date required before publishing), `embassies` |
 | Holiday packages | `package_departures`, `package_days`, `package_prices` |
 | Hotels (staff-managed) | `hotel_rooms`, `hotel_rates` |

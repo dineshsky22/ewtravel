@@ -19,6 +19,7 @@ npm install
 cp apps/web/.env.example apps/web/.env
 npm run db:migrate
 npm run db:seed      # staff roles and permissions
+npm run db:demo      # optional: test suppliers and products, local only
 npm run admin:create -- --email you@example.com --name "Your Name"   # first super admin, prints a temporary password
 npm run dev          # http://localhost:3000
 npm run dev:https    # https://localhost:3000, self-signed, so the browser warns
@@ -31,8 +32,14 @@ Staging and production need a real PostgreSQL `DATABASE_URL`.
 Health check: `/api/v1/health`
 
 - Website accounts: `/signup`, `/login`, `/account`. Staff admin: `/admin` (staff accounts only).
+- Bookings: `/account/bookings` for customers, `/admin/bookings` and `/admin/cases` for staff.
+- Homepage content: `/admin/content`, products: `/admin/products`. See `/preview` before publishing.
+- Texts in the code are English with Bahasa Malaysia in `apps/web/src/lib/i18n.ts`.
 - App sign-in API: see [apps/web/src/app/api/v1/auth/README.md](apps/web/src/app/api/v1/auth/README.md).
 - No email service is connected yet, so emails (password reset, staff invites, email confirmation) are printed in the dev server log.
+
+If `npm install <package>` fails with "Cannot read properties of null (reading 'location')", the terminal's drive letter has
+a different case (`S:` or `s:`) from the one used for the first install. Open the folder with the other case and run it again.
 
 ## Change the database
 

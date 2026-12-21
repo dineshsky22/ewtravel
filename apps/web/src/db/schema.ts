@@ -2,7 +2,7 @@
 // Design notes and the planned tables for later modules: docs/database-design.md
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, check, date, index, inet, integer, jsonb, pgEnum, pgTable,
+  type AnyPgColumn, bigint, boolean, check, date, index, inet, integer, jsonb, pgEnum, pgTable,
   primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -129,6 +129,10 @@ export const products = pgTable("products", {
   currency: currency(),
   /** Fields that only one product type has. Validated in code per type. */
   details: jsonb().notNull().default({}),
+  imageFileId: uuid().references((): AnyPgColumn => files.id),
+  /** Shown in "Featured" on the homepage, lowest position first. */
+  isFeatured: boolean().notNull().default(false),
+  featuredPosition: integer().notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -160,6 +164,8 @@ export const bookingSource = pgEnum("booking_source", ["web", "ios", "android", 
 export const bookings = pgTable("bookings", {
   id: id(),
   reference: text().notNull().unique(),
+  /** One per opened booking form. Stops a double click from making two bookings. */
+  submissionKey: text().unique(),
   customerId: uuid().references(() => users.id),
   /** Set when staff made the booking for the customer. */
   createdByStaffId: uuid().references(() => users.id),
@@ -167,6 +173,7 @@ export const bookings = pgTable("bookings", {
   contactName: text().notNull(),
   contactEmail: text().notNull(),
   contactPhone: text(),
+  customerNote: text(),
   // Two separate statuses: a successful payment never confirms a booking by itself.
   status: bookingStatus().notNull().default("draft"),
   paymentStatus: paymentStatus().notNull().default("unpaid"),
@@ -230,10 +237,18 @@ export const bookingCases = pgTable("booking_cases", {
   kind: caseKind().notNull(),
   status: caseStatus().notNull().default("open"),
   message: text().notNull(),
+  requestedById: uuid().references(() => users.id),
   assignedToId: uuid().references(() => users.id),
+  /** The answer the customer sees. */
+  resolution: text(),
+  closedAt: at(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, (t) => [index().on(t.bookingId), index().on(t.status)]);
+}, (t) => [
+  index().on(t.bookingId),
+  index().on(t.status),
+  uniqueIndex("booking_cases_one_active_key").on(t.bookingId, t.kind).where(sql`${t.status} in ('open', 'in_progress')`),
+]);
 
 // ---------- Payments ----------
 
@@ -301,3 +316,44 @@ export const files = pgTable("files", {
   uploadedById: uuid().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [index().on(t.entityType, t.entityId)]);
+
+// ---------- Website content ----------
+
+export const contentKind = pgEnum("content_kind", ["banner", "destination", "offer", "reason", "testimonial", "article"]);
+
+/** Everything staff publish on the homepage, one row per card. `kind` says which section it belongs to. */
+export const contentItems = pgTable("content_items", {
+  id: id(),
+  kind: contentKind().notNull(),
+  status: productStatus().notNull().default("draft"),
+  titleEn: text().notNull(),
+  /** Bahasa Malaysia is optional. English is shown when it is empty. */
+  titleMs: text(),
+  summaryEn: text(),
+  summaryMs: text(),
+  /** Articles only. Plain text; an empty line starts a new paragraph. */
+  bodyEn: text(),
+  bodyMs: text(),
+  /** Articles only: the last part of the page address. */
+  slug: text().unique(),
+  imageFileId: uuid().references(() => files.id),
+  linkUrl: text(),
+  position: integer().notNull().default(0),
+  /** Outside these times a published item is hidden. Empty means no limit. */
+  publishAt: at(),
+  expiresAt: at(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.kind, t.status, t.position),
+  check("content_items_dates_check", sql`${t.publishAt} is null or ${t.expiresAt} is null or ${t.expiresAt} > ${t.publishAt}`),
+  check("content_items_article_slug_check", sql`${t.kind} <> 'article' or ${t.slug} is not null`),
+]);
+
+/** Single values staff can change: homepage texts, social links, SEO and analytics. Defaults live in src/lib/content/settings.ts. */
+export const siteSettings = pgTable("site_settings", {
+  key: text().primaryKey(),
+  value: jsonb().notNull(),
+  updatedById: uuid().references(() => users.id),
+  updatedAt: updatedAt(),
+});

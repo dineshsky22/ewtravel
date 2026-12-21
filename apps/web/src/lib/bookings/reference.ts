@@ -1,0 +1,8 @@
+import { randomInt } from "node:crypto";
+
+// No 0/O or 1/I/L, so a reference can be read out on the phone.
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const code = (length: number) => Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
+
+export const newBookingReference = () => `EW-${code(8)}`;
+export const newCaseNumber = () => `CN-${code(8)}`;
