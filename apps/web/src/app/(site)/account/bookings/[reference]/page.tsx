@@ -1,13 +1,28 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookingBadge, CaseBadge, PaymentBadge } from "@/components/booking-parts";
+import { BookingBadge, CaseBadge, PaymentBadge, PaymentStateBadge, RefundBadge } from "@/components/booking-parts";
 import { FormMessage } from "@/components/form";
 import { requireUser } from "@/lib/auth/current";
-import { CASE_KIND, dateMY, dateTimeMY } from "@/lib/bookings/labels";
+import { CASE_KIND, dateMY, dateTimeMY, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
 import { getCustomerBooking, hasVoucher, type Snapshot } from "@/lib/bookings/service";
 import { formatMoney } from "@/lib/money";
+import { listBookingPayments, paymentOptions, syncPayment } from "@/lib/payments/service";
+import { getStripe } from "@/lib/payments/stripe";
+import { isUuid } from "@/lib/validate";
 import { CaseForm } from "./case-form";
+import { PayForm } from "./pay-form";
+
+const RETURN_MESSAGE = {
+  succeeded: { success: "Thank you. We received your payment and emailed you a receipt." },
+  pending: { success: "Your bank is still processing the payment. We will email you when it is done." },
+  failed: { error: "The payment did not go through. No money was taken. You can try again below." },
+  expired: { error: "The payment page closed before you paid. No money was taken. You can pay below." },
+  cancelled: { error: "You left the payment page. No money was taken. You can pay below." },
+  created: { success: "We are waiting for Stripe to confirm your payment. Refresh this page in a minute." },
+} as const;
+/** Customers see payments that took money or failed, not pages they left unfinished. */
+const shown = (p: { state: string }) => p.state !== "created" && p.state !== "expired";
 
 export const metadata: Metadata = { title: "Booking | EW Travel" };
 
@@ -17,9 +32,24 @@ export default async function MyBookingPage({ params, searchParams }: {
 }) {
   const { reference } = await params;
   const user = await requireUser(`/account/bookings/${reference}`);
-  const booking = await getCustomerBooking(user.id, reference);
+  const query = await searchParams;
+  let booking = await getCustomerBooking(user.id, reference);
   if (!booking) notFound();
-  const isNew = (await searchParams).new && booking.status === "pending";
+
+  // Back from Stripe's page: ask Stripe what happened, in case its webhook has not arrived yet.
+  const paymentId = typeof query.payment === "string" && isUuid(query.payment) ? query.payment : null;
+  const payments = await listBookingPayments(booking.id);
+  let returned: (typeof RETURN_MESSAGE)[keyof typeof RETURN_MESSAGE] | null = null;
+  const back = payments.find((p) => p.id === paymentId);
+  if (back) {
+    const state = (await syncPayment(back.id)).state;
+    returned = RETURN_MESSAGE[state === "created" && query.cancelled ? "cancelled" : state];
+    booking = (await getCustomerBooking(user.id, reference))!;
+  }
+  const history = back ? await listBookingPayments(booking.id) : payments;
+  const options = await paymentOptions(booking);
+  const online = getStripe() !== null;
+  const isNew = query.new && booking.status === "pending";
   return (
     <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
@@ -28,6 +58,7 @@ export default async function MyBookingPage({ params, searchParams }: {
         <div className="mt-2 flex flex-wrap gap-2"><BookingBadge status={booking.status} /><PaymentBadge status={booking.paymentStatus} /></div>
       </div>
       {isNew ? <FormMessage success={`Thank you. We received your booking and emailed ${booking.contactEmail}. We will email you again when it is confirmed.`} /> : null}
+      {returned ? <FormMessage {...returned} /> : null}
       {hasVoucher(booking) ? (
         <a href={`/account/bookings/${booking.reference}/voucher`} className="self-start rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900">Download voucher (PDF)</a>
       ) : null}
@@ -51,6 +82,38 @@ export default async function MyBookingPage({ params, searchParams }: {
         {booking.customerNote ? <><dt className="text-slate-500">Note</dt><dd className="whitespace-pre-line">{booking.customerNote}</dd></> : null}
         <dt className="text-slate-500">Booked</dt><dd>{dateTimeMY(booking.createdAt)}</dd>
       </dl>
+
+      <section className="rounded-xl border border-slate-200 p-5">
+        <h2 className="text-lg font-semibold">Payment</h2>
+        <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2">
+          <dt className="text-slate-500">Paid</dt><dd>{formatMoney(options.paid, booking.currency)} of {formatMoney(booking.totalAmount, booking.currency)}</dd>
+          {options.refunded ? <><dt className="text-slate-500">Refunded</dt><dd>{formatMoney(options.refunded, booking.currency)}</dd></> : null}
+          {options.due && options.paid ? <><dt className="text-slate-500">Balance</dt><dd className="font-semibold">{formatMoney(options.due, booking.currency)}{booking.balanceDueOn ? `, to pay by ${dateMY(new Date(`${booking.balanceDueOn}T00:00:00+08:00`))}` : ""}</dd></> : null}
+        </dl>
+        <div className="mt-4">
+          {options.processing ? <p className="text-slate-700">Your bank is still processing a payment. We will email you when it is done.</p>
+            : options.due && online ? (
+              <PayForm reference={booking.reference} due={formatMoney(options.due, booking.currency)}
+                deposit={options.deposit ? formatMoney(options.deposit, booking.currency) : null}
+                balanceDueOn={booking.balanceDueOn ? dateMY(new Date(`${booking.balanceDueOn}T00:00:00+08:00`)) : null} />
+            ) : options.due ? <p className="text-slate-700">Online payment is not available yet. Contact us to pay.</p> : null}
+        </div>
+        {history.some(shown) ? (
+          <ul className="mt-4 flex flex-col gap-2 border-t border-slate-200 pt-4 text-sm">
+            {history.filter(shown).map((p) => (
+              <li key={p.id}>
+                <span className="flex flex-wrap items-center gap-2">
+                  {dateTimeMY(p.paidAt ?? p.createdAt)} · {PAYMENT_PURPOSE[p.purpose]} {formatMoney(p.amount, p.currency)}
+                  {p.method ? ` · ${PAYMENT_METHOD[p.method] ?? p.method}` : ""} <PaymentStateBadge state={p.state} />
+                </span>
+                {p.refunds.filter((x) => x.state !== "failed").map((x) => (
+                  <span key={x.id} className="ml-4 mt-1 flex flex-wrap items-center gap-2 text-slate-600">Refund {formatMoney(x.amount, p.currency)} <RefundBadge state={x.state} /></span>
+                ))}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       {booking.cases.length ? (
         <section>

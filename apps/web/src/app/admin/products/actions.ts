@@ -55,11 +55,17 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   const cancellationPolicy = get("cancellationPolicy", 2000);
   const unit = text(form.get("unit")).slice(0, 20);
   const isFeatured = form.get("isFeatured") === "on";
+  const depositText = text(form.get("depositPercent"));
+  const depositPercent = depositText ? Number(depositText) : undefined;
+  if (depositPercent !== undefined && (!Number.isInteger(depositPercent) || depositPercent < 1 || depositPercent > 99)) errors.depositPercent = "Use a whole number from 1 to 99, or leave it empty.";
+  const daysText = text(form.get("balanceDaysBefore")) || "30";
+  const balanceDaysBefore = Number(daysText);
+  if (!Number.isInteger(balanceDaysBefore) || balanceDaysBefore < 1 || balanceDaysBefore > 365) errors.balanceDaysBefore = "Use a number of days from 1 to 365.";
 
   const values: Record<string, string> = {
     titleEn: en.title, titleMs: ms.title, summaryEn: en.summary, summaryMs: ms.summary, descriptionEn: en.description, descriptionMs: ms.description,
     type, bookingMode, status, slug, price: priceText, supplierId: supplierText, affiliateUrl, featuredPosition: text(form.get("featuredPosition")),
-    inclusions: inclusionsText, cancellationPolicy, unit, isFeatured: isFeatured ? "on" : "",
+    inclusions: inclusionsText, cancellationPolicy, unit, isFeatured: isFeatured ? "on" : "", depositPercent: depositText, balanceDaysBefore: daysText,
   };
   if (hasErrors(errors)) return { errors, values };
 
@@ -70,6 +76,7 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
     ...(existing?.details as ProductDetails | undefined),
     unit: unit || undefined, affiliateUrl: affiliateUrl || undefined, cancellationPolicy: cancellationPolicy || undefined,
     inclusions: inclusionsText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
+    depositPercent, balanceDaysBefore,
   };
   const row = {
     type, bookingMode, status, slug, priceFrom, supplierId: supplier?.id ?? null, details, isFeatured, featuredPosition,

@@ -31,6 +31,10 @@ export function ProductForm({ id, imageId, suppliers, initial }: {
       </div>
       <TextArea label="Included, one per line" name="inclusions" rows={4} defaultValue={v.inclusions} error={e?.inclusions} />
       <TextArea label="Cancellation policy" name="cancellationPolicy" rows={3} defaultValue={v.cancellationPolicy} error={e?.cancellationPolicy} />
+      <div className={pair}>
+        <Field label="Deposit (% of the total)" name="depositPercent" type="number" min="1" max="99" defaultValue={v.depositPercent} error={e?.depositPercent} hint="Empty means customers pay in full." />
+        <Field label="Balance due, days before travel" name="balanceDaysBefore" type="number" min="1" max="365" defaultValue={v.balanceDaysBefore} error={e?.balanceDaysBefore} hint="Closer to the date than this, customers pay in full." />
+      </div>
       <ImageField imageId={imageId} error={e?.image} />
       <div className={pair}>
         <Field label="Page address" name="slug" maxLength={80} defaultValue={v.slug} error={e?.slug} hint="Empty makes one from the title." />

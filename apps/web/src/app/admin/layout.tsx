@@ -10,6 +10,7 @@ const NAV: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin", label: "Dashboard", permission: "admin.access" },
   { href: "/admin/bookings", label: "Bookings", permission: "bookings.read" },
   { href: "/admin/cases", label: "Requests", permission: "cases.manage" },
+  { href: "/admin/payments", label: "Payments", permission: "payments.read" },
   { href: "/admin/products", label: "Products", permission: "products.manage" },
   { href: "/admin/content", label: "Homepage content", permission: "content.manage" },
   { href: "/admin/users?kind=customer", label: "Customers", permission: "users.read" },

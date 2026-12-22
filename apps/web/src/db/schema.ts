@@ -265,16 +265,27 @@ export const payments = pgTable("payments", {
   amount: money().notNull(),
   currency: currency(),
   gateway: text().notNull(),
+  /** card, fpx or grabpay, as the gateway reports it. */
   method: text(),
+  /** The Stripe PaymentIntent, known once the customer pays. Refunds go against it. */
   gatewayReference: text(),
+  /** The Stripe Checkout Session: the payment page the customer is sent to. */
+  checkoutSessionId: text().unique(),
+  checkoutUrl: text(),
+  /** When the payment page closes. */
+  expiresAt: at(),
   /** Stops a double click or retry from charging twice. */
   idempotencyKey: text().notNull().unique(),
+  failureReason: text(),
   paidAt: at(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
   index().on(t.bookingId),
+  index().on(t.state, t.createdAt),
   uniqueIndex("payments_gateway_reference_key").on(t.gateway, t.gatewayReference),
+  // One payment page open per booking at a time, so two tabs cannot both take money.
+  uniqueIndex("payments_one_open_key").on(t.bookingId).where(sql`${t.state} in ('created', 'pending')`),
   check("payments_amount_check", sql`${t.amount} > 0`),
 ]);
 
@@ -295,12 +306,21 @@ export const refunds = pgTable("refunds", {
   caseId: uuid().references(() => bookingCases.id),
   amount: money().notNull(),
   state: refundState().notNull().default("requested"),
+  /** "gateway" goes back through Stripe; "bank_transfer" was paid by staff outside Stripe. */
+  method: text().notNull().default("gateway"),
   reason: text(),
+  /** The Stripe refund ID, or the bank transfer reference. */
   gatewayReference: text(),
+  failureReason: text(),
   approvedById: uuid().references(() => users.id),
+  processedAt: at(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
-}, (t) => [index().on(t.paymentId), check("refunds_amount_check", sql`${t.amount} > 0`)]);
+}, (t) => [
+  index().on(t.paymentId),
+  uniqueIndex("refunds_gateway_reference_key").on(t.gatewayReference).where(sql`${t.method} = 'gateway'`),
+  check("refunds_amount_check", sql`${t.amount} > 0`),
+]);
 
 // ---------- Files ----------
 

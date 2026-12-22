@@ -40,6 +40,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           price: product?.priceFrom == null ? "" : (product.priceFrom / 100).toFixed(2), supplierId: product?.supplierId ?? "", affiliateUrl: d.affiliateUrl ?? "",
           featuredPosition: String(product?.featuredPosition ?? 0), isFeatured: product?.isFeatured ? "on" : "",
           inclusions: d.inclusions?.join("\n") ?? "", cancellationPolicy: d.cancellationPolicy ?? "", unit: d.unit ?? "person",
+          depositPercent: d.depositPercent ? String(d.depositPercent) : "", balanceDaysBefore: String(d.balanceDaysBefore ?? 30),
         }}
       />
     </div>

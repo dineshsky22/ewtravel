@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current";
 import { bookingProblem, readBookingForm } from "@/lib/bookings/form";
 import { createBooking, openCase } from "@/lib/bookings/service";
+import { getLocale } from "@/lib/locale";
+import { startPayment } from "@/lib/payments/service";
 import { requestInfo } from "@/lib/request-info";
 import { hasErrors, text } from "@/lib/validate";
 import type { FormState } from "./auth";
@@ -33,4 +35,18 @@ export async function requestCase(_prev: FormState, form: FormData): Promise<For
   if (!result.ok) return { message: result.error, values };
   revalidatePath(`/account/bookings/${reference}`);
   return { success: `We received your request. Your case number is ${result.caseNumber}.` };
+}
+
+/** Sends the customer to Stripe's payment page. Card details are typed there, never here. */
+export async function payBooking(_prev: FormState, form: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) return { message: "You were signed out. Log in and try again." };
+  const reference = text(form.get("reference"));
+  const choice = form.get("choice") === "deposit" ? "deposit" : "full";
+  const result = await startPayment(user, reference, choice, await getLocale());
+  if (!result.ok) {
+    revalidatePath(`/account/bookings/${reference}`);
+    return { message: result.error };
+  }
+  redirect(result.url);
 }

@@ -53,8 +53,8 @@ erDiagram
 
 ## Payment gateway: Stripe
 
-Chosen on 17 December 2026. The tables need no change: `payments.gateway` is `stripe`,
-`gateway_reference` is the PaymentIntent ID and `payment_events.event_id` is the Stripe event ID.
+Chosen on 17 December 2026. `payments.gateway` is `stripe`, `checkout_session_id` is the Stripe payment page,
+`gateway_reference` is the PaymentIntent ID (refunds go against it) and `payment_events.event_id` is the Stripe event ID.
 
 Limits to build for, from Stripe's documentation on that date:
 
@@ -92,6 +92,31 @@ Limits to build for, from Stripe's documentation on that date:
 - A staff member can give or remove only roles whose permissions they already hold. Only a super admin can give, remove or suspend a super admin. Nobody can change their own roles or status.
 - Suspending an account signs it out everywhere. Every sign-in, failed sign-in, password change, role change and status change is written to `audit_logs`.
 
+## Payments
+
+The code is in `src/lib/payments`.
+
+- **Stripe Checkout.** The customer pays on Stripe's page. This server never sees card details.
+- **Stripe is the source of truth.** A webhook, a customer coming back from Stripe, a staff "Check with Stripe"
+  and the 15-minute scheduled check all fetch the latest state from Stripe. The message itself is not trusted.
+- **States only move forward:** `created` → `pending` (bank still deciding, as with FPX) → `succeeded`, `failed`
+  or `expired`. The move is checked in the same UPDATE, so emails and the supplier step happen once even if
+  Stripe sends an event twice.
+- **No double charge.** One open payment page per booking (unique index `payments_one_open_key`). A second
+  click or tab gets the same page. Each page is made with `idempotency_key`, so a retry after a timeout returns
+  the page Stripe already made. Choosing a different amount closes the old page at Stripe first.
+- **Deposit and balance.** A product may set `depositPercent` and `balanceDaysBefore` in `details`. The booking
+  stores `deposit_amount` and `balance_due_on`. Inside that number of days the customer pays in full.
+- **Booking payment status** is worked out from succeeded payments and succeeded refunds:
+  `unpaid`, `deposit_paid`, `paid`, `partially_refunded`, `refunded`.
+- **Paying sends the booking to the supplier** (`fulfilBooking()`). Cancelling a booking closes its open page.
+- **Refunds** need `payments.refund`. The payment row is locked while a refund is saved, so two staff cannot
+  refund the same money. Through Stripe the refund is `processing` until Stripe confirms; FPX can take weeks.
+  When Stripe refuses (too old), staff pay by bank transfer and record it (`method` = `bank_transfer`).
+  Refunds made in the Stripe dashboard are added by the webhook.
+- **Payment pages stay open 60 minutes.**
+- `payment_events` keeps only the event type, object ID and time. The details stay in Stripe.
+
 ## Booking engine
 
 All five modules book through `src/lib/bookings/service.ts`, online and by staff.
@@ -99,11 +124,11 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 - **Price recheck.** The form carries the price the person saw. The supplier is asked again before saving, and a different price is shown first.
 - **No double booking.** `bookings.submission_key` is unique per opened form, and each item is claimed before it is sent to a supplier.
 - **Suppliers** are in `src/lib/suppliers`. A new API supplier needs one adapter file and one line in `index.ts`; its name goes in `suppliers.settings.adapter`. The `test` adapter is off in production.
-- **Sending to the supplier** is `fulfilBooking()`. Staff press a button now. The payment webhook should call the same function once a payment succeeds.
+- **Sending to the supplier** is `fulfilBooking()`. A successful payment calls it; staff can also press the button, for example before payment.
 - **A booking becomes `confirmed`** when every item is `confirmed` or `issued`. The PDF voucher exists only from then on.
 - **No answer from a supplier** leaves the item `requested`. Staff check with the supplier first, because the booking may exist.
 - **Staff bookings** join a customer's account only when that email is confirmed. Otherwise a stranger who signed up with the address would see the trip.
-- **Requests** (`booking_cases`) get a case number, one open request of each kind per booking. Approving a cancellation cancels the booking; refunds come with the payments task.
+- **Requests** (`booking_cases`) get a case number, one open request of each kind per booking. Approving a cancellation cancels the booking; Finance then refunds what the policy allows.
 - The voucher uses the PDF's built-in Latin fonts. Names in other scripts print as `?`, so the form asks for the name on the passport or IC.
 
 ## Website content

@@ -30,6 +30,23 @@ export const CASE_STATUS = {
   closed: "Closed",
 } as const;
 export const CASE_KIND = { cancellation: "Cancellation", change: "Change" } as const;
+export const PAYMENT_STATE = {
+  created: "Waiting for payment",
+  pending: "Processing",
+  succeeded: "Paid",
+  failed: "Failed",
+  expired: "Not finished",
+} as const;
+export const PAYMENT_PURPOSE = { full: "Full payment", deposit: "Deposit", balance: "Balance" } as const;
+export const PAYMENT_METHOD: Record<string, string> = { card: "Card", fpx: "FPX online banking", grabpay: "GrabPay", bank_transfer: "Bank transfer" };
+export const REFUND_STATE = {
+  requested: "Requested",
+  approved: "Approved",
+  processing: "Processing",
+  succeeded: "Refunded",
+  failed: "Failed",
+  rejected: "Not approved",
+} as const;
 
 export type BookingStatus = keyof typeof BOOKING_STATUS;
 

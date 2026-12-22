@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookingBadge, CaseBadge, PaymentBadge } from "@/components/booking-parts";
+import { BookingBadge, CaseBadge, PaymentBadge, PaymentStateBadge, RefundBadge } from "@/components/booking-parts";
 import { requireStaff } from "@/lib/auth/current";
-import { CASE_KIND, dateMY, dateTimeMY, FULFILMENT_STATUS, NEXT_STATUS } from "@/lib/bookings/labels";
+import { CASE_KIND, dateMY, dateTimeMY, FULFILMENT_STATUS, NEXT_STATUS, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
 import { getBooking, hasVoucher } from "@/lib/bookings/service";
 import { formatMoney } from "@/lib/money";
+import { listBookingPayments, overpaidBy, paymentOptions } from "@/lib/payments/service";
+import { CheckPayment, CheckRefund, RefundForm } from "../../payments/forms";
 import { CaseReply, ItemForm, StatusButtons, SupplierButton } from "./forms";
 
 export default async function AdminBookingPage({ params }: { params: Promise<{ reference: string }> }) {
@@ -13,6 +15,10 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
   if (!booking) notFound();
   const canManage = actor.permissions.has("bookings.manage");
   const open = booking.status === "pending" || booking.status === "confirmed";
+  const canSeePayments = actor.permissions.has("payments.read");
+  const canRefund = actor.permissions.has("payments.refund");
+  const [history, options] = await Promise.all([listBookingPayments(booking.id), paymentOptions(booking)]);
+  const extra = overpaidBy(booking, options);
   return (
     <div className="flex max-w-4xl flex-col gap-8">
       <div>
@@ -33,6 +39,11 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
           ) : <span className="text-slate-500">(no account yet: it appears in My Bookings once they sign up and confirm this email)</span>}
         </dd>
         <dt className="text-slate-500">Total</dt><dd>{formatMoney(booking.totalAmount, booking.currency)}, price checked {dateTimeMY(booking.priceCheckedAt)}</dd>
+        <dt className="text-slate-500">Paid</dt>
+        <dd>
+          {formatMoney(options.paid, booking.currency)}{options.refunded ? `, refunded ${formatMoney(options.refunded, booking.currency)}` : ""}
+          {booking.depositAmount ? `. Deposit ${formatMoney(booking.depositAmount, booking.currency)}, balance due ${dateMY(new Date(`${booking.balanceDueOn}T00:00:00+08:00`))}` : ""}
+        </dd>
         <dt className="text-slate-500">Travellers</dt><dd>{booking.travellers.map((t) => t.fullName).join(", ")}</dd>
         {booking.customerNote ? <><dt className="text-slate-500">Note</dt><dd className="whitespace-pre-line">{booking.customerNote}</dd></> : null}
         <dt className="text-slate-500">Booked</dt><dd>{dateTimeMY(booking.createdAt)}, by {booking.source === "staff" ? "staff" : "the customer"}</dd>
@@ -53,6 +64,44 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
           <SupplierButton bookingId={booking.id} unpaid={booking.paymentStatus === "unpaid"} />
         ) : null}
       </section>
+
+      {canSeePayments ? (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold">Payments</h2>
+          {extra > 0 ? (
+            <p role="alert" className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              {booking.status === "cancelled" || booking.status === "failed" ? "This booking is closed but still holds" : "The customer paid more than the total by"} {formatMoney(extra, booking.currency)}. Refund it below.
+            </p>
+          ) : null}
+          {history.length === 0 ? <p className="text-sm text-slate-500">No payments yet. The customer pays from My Bookings.</p> : null}
+          {history.map((p) => {
+            const held = p.amount - p.refunds.filter((x) => x.state !== "failed" && x.state !== "rejected").reduce((sum, x) => sum + x.amount, 0);
+            return (
+              <div key={p.id} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4 text-sm">
+                <p className="flex flex-wrap items-center gap-2">
+                  <strong>{PAYMENT_PURPOSE[p.purpose]} {formatMoney(p.amount, p.currency)}</strong> <PaymentStateBadge state={p.state} />
+                  <span className="text-slate-600">{p.method ? PAYMENT_METHOD[p.method] ?? p.method : ""} · started {dateTimeMY(p.createdAt)}{p.paidAt ? `, paid ${dateTimeMY(p.paidAt)}` : ""}</span>
+                </p>
+                {p.gatewayReference ? <p className="text-slate-500">Stripe: {p.gatewayReference}</p> : null}
+                {p.failureReason ? <p className="text-slate-600">{p.failureReason}</p> : null}
+                {p.state === "created" || p.state === "pending" ? <CheckPayment paymentId={p.id} /> : null}
+                {p.refunds.map((x) => (
+                  <div key={x.id} className="flex flex-col gap-1 border-l-4 border-slate-200 pl-3">
+                    <p className="flex flex-wrap items-center gap-2">Refund {formatMoney(x.amount, p.currency)} <RefundBadge state={x.state} />
+                      <span className="text-slate-600">{x.method === "bank_transfer" ? `bank transfer ${x.gatewayReference ?? ""}` : x.gatewayReference ?? ""} · {dateTimeMY(x.createdAt)}</span></p>
+                    {x.reason ? <p className="text-slate-600">{x.reason}</p> : null}
+                    {x.failureReason ? <p className="text-red-700">{x.failureReason}</p> : null}
+                    {x.state === "processing" && x.method === "gateway" ? <CheckRefund refundId={x.id} /> : null}
+                  </div>
+                ))}
+                {canRefund && p.state === "succeeded" ? (
+                  <RefundForm paymentId={p.id} max={(Math.max(0, held) / 100).toFixed(2)} maxLabel={formatMoney(Math.max(0, held), p.currency)} canStripe={p.gateway === "stripe" && Boolean(p.gatewayReference)} />
+                ) : null}
+              </div>
+            );
+          })}
+        </section>
+      ) : null}
 
       {booking.cases.length ? (
         <section className="flex flex-col gap-4">

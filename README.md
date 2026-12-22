@@ -38,6 +38,25 @@ Health check: `/api/v1/health`
 - App sign-in API: see [apps/web/src/app/api/v1/auth/README.md](apps/web/src/app/api/v1/auth/README.md).
 - No email service is connected yet, so emails (password reset, staff invites, email confirmation) are printed in the dev server log.
 
+## Payments (Stripe)
+
+Customers pay on Stripe's own page (Checkout), so card details never reach this server. Without Stripe keys the
+site works and shows "Online payment is not available yet".
+
+1. In the Stripe dashboard, in test mode, copy the secret key (`sk_test_...`) into `STRIPE_SECRET_KEY`.
+   A live key is refused unless `ALLOW_LIVE_PAYMENTS=true`.
+2. Switch on card, FPX and GrabPay under Payment methods. The site offers only those also switched on there.
+3. Add a webhook endpoint `https://<site>/api/webhooks/stripe` with these events, and copy its signing secret
+   (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`, `refund.created`, `refund.updated`, `refund.failed`.
+   On a laptop, use the Stripe CLI instead: `stripe listen --forward-to localhost:3000/api/webhooks/stripe`
+   prints the secret to use.
+4. Have the hosting scheduler call `POST /api/cron/payments` every 15 minutes with the header
+   `Authorization: Bearer <CRON_SECRET>` (at least 32 characters). It catches anything a lost webhook missed.
+
+Staff see payments under `/admin/payments` and on each booking, where Finance can refund (permission `payments.refund`).
+A deposit is set per product (percent and days before travel); without one, customers pay in full.
+
 If `npm install <package>` fails with "Cannot read properties of null (reading 'location')", the terminal's drive letter has
 a different case (`S:` or `s:`) from the one used for the first install. Open the folder with the other case and run it again.
 

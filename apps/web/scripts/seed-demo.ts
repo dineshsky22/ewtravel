@@ -13,7 +13,7 @@ const { suppliers, products, productTranslations } = schema;
 const DEMO = [
   {
     supplier: { name: "Test supplier (API)", connection: "api" as const, settings: { adapter: "test" } }, slug: "test-langkawi-package", type: "package" as const, price: 89900,
-    en: "TEST Langkawi 3 days 2 nights", ms: "UJIAN Langkawi 3 hari 2 malam", details: { unit: "person", inclusions: ["2 nights hotel", "Daily breakfast", "Island hopping tour"], cancellationPolicy: "Test policy: free cancellation up to 7 days before." },
+    en: "TEST Langkawi 3 days 2 nights", ms: "UJIAN Langkawi 3 hari 2 malam", details: { unit: "person", inclusions: ["2 nights hotel", "Daily breakfast", "Island hopping tour"], cancellationPolicy: "Test policy: free cancellation up to 7 days before.", depositPercent: 20, balanceDaysBefore: 30 },
   },
   {
     supplier: { name: "Test supplier (manual)", connection: "manual" as const, settings: {} }, slug: "test-klia-transfer", type: "transport" as const, price: 12000,
@@ -35,7 +35,9 @@ try {
     if (product) {
       await db.insert(productTranslations).values([{ productId: product.id, locale: "en", title: d.en }, { productId: product.id, locale: "ms", title: d.ms }]);
     }
-    console.log(`${product ? "Added" : "Already there"}: ${d.slug}`);
+    // Keeps demo settings (such as the deposit) up to date in a database made by an earlier version.
+    else await db.update(products).set({ details: d.details }).where(eq(products.slug, d.slug));
+    console.log(`${product ? "Added" : "Updated"}: ${d.slug}`);
   }
 } finally {
   await close();

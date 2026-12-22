@@ -1,4 +1,4 @@
-import { BOOKING_STATUS, CASE_STATUS, PAYMENT_STATUS } from "@/lib/bookings/labels";
+import { BOOKING_STATUS, CASE_STATUS, PAYMENT_STATE, PAYMENT_STATUS, REFUND_STATE } from "@/lib/bookings/labels";
 
 const GOOD = "bg-emerald-50 text-emerald-800";
 const BAD = "bg-red-50 text-red-800";
@@ -20,4 +20,12 @@ export function PaymentBadge({ status }: { status: keyof typeof PAYMENT_STATUS }
 
 export function CaseBadge({ status }: { status: keyof typeof CASE_STATUS }) {
   return <Badge style={status === "approved" ? GOOD : status === "rejected" ? BAD : status === "closed" ? PLAIN : WAIT}>{CASE_STATUS[status]}</Badge>;
+}
+
+export function PaymentStateBadge({ state }: { state: keyof typeof PAYMENT_STATE }) {
+  return <Badge style={state === "succeeded" ? GOOD : state === "failed" ? BAD : state === "expired" ? PLAIN : WAIT}>{PAYMENT_STATE[state]}</Badge>;
+}
+
+export function RefundBadge({ state }: { state: keyof typeof REFUND_STATE }) {
+  return <Badge style={state === "succeeded" ? GOOD : state === "failed" || state === "rejected" ? BAD : WAIT}>{REFUND_STATE[state]}</Badge>;
 }

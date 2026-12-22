@@ -22,7 +22,30 @@ export type Snapshot = {
   inclusions: string[];
   cancellationPolicy: string;
 };
-export type ProductDetails = { unit?: string; inclusions?: string[]; cancellationPolicy?: string; affiliateUrl?: string };
+export type ProductDetails = {
+  unit?: string;
+  inclusions?: string[];
+  cancellationPolicy?: string;
+  affiliateUrl?: string;
+  /** Percent of the total the customer may pay first. Without it, the customer pays in full. */
+  depositPercent?: number;
+  /** The balance is due this many days before the start date. */
+  balanceDaysBefore?: number;
+};
+
+/**
+ * The deposit and the balance date, or nulls when a deposit is not offered: the product has none,
+ * or the balance date has already passed. Whole sen, rounded to the nearest sen.
+ */
+export function depositFor(details: ProductDetails, total: number, startsOn: string, today: string) {
+  const percent = details.depositPercent;
+  if (!percent || percent <= 0 || percent >= 100 || total <= 0) return { depositAmount: null, balanceDueOn: null };
+  const due = new Date(`${startsOn}T00:00:00Z`);
+  due.setUTCDate(due.getUTCDate() - (details.balanceDaysBefore ?? 30));
+  const balanceDueOn = due.toISOString().slice(0, 10);
+  if (balanceDueOn <= today) return { depositAmount: null, balanceDueOn: null };
+  return { depositAmount: Math.round((total * percent) / 100), balanceDueOn };
+}
 
 /** An email problem must not undo a saved booking, so it is logged instead. */
 async function mail(message: Mail) {
@@ -107,6 +130,7 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
     cancellationPolicy: details.cancellationPolicy ?? "",
   };
   const source = by === "staff" ? "staff" : "web";
+  const deposit = depositFor(details, total, input.startsOn, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" }));
 
   const saved = await withUniqueCode(newBookingReference, (reference) => db.transaction(async (tx) => {
     const [booking] = await tx.insert(bookings).values({
@@ -122,6 +146,7 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
       status: "pending",
       currency: product.currency,
       totalAmount: total,
+      ...deposit,
       priceCheckedAt: new Date(),
     }).onConflictDoNothing().returning({ id: bookings.id, reference: bookings.reference });
     if (!booking) {
@@ -164,6 +189,7 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
       `Date: ${dateMY(startOfDayMY(input.startsOn))}`,
       `Quantity: ${input.quantity}`,
       `Total: ${formatMoney(total, product.currency)}`,
+      ...(deposit.depositAmount ? [`You can pay a deposit of ${formatMoney(deposit.depositAmount, product.currency)} now and the balance by ${deposit.balanceDueOn}.`] : []),
       "",
       "It is not confirmed yet. We will email you when it is.",
       "",
@@ -270,6 +296,11 @@ export async function setBookingStatus(bookingId: string, to: BookingStatus, act
   if (!result.ok) return result;
 
   const { booking } = result;
+  if (to === "cancelled" || to === "failed") {
+    // Nobody should pay for a trip that is off: an open payment page is closed at Stripe.
+    const { closeOpenPayments } = await import("@/lib/payments/service");
+    await closeOpenPayments(bookingId).catch((e) => console.error(`[payments] Could not close payment pages of ${booking.reference}:`, e));
+  }
   await audit({
     actorId, action: "booking.status_changed", entityType: "booking", entityId: bookingId,
     before: { status: booking.status }, after: { status: to }, ip,
@@ -285,7 +316,7 @@ export async function setBookingStatus(bookingId: string, to: BookingStatus, act
     await mail({
       to: booking.contactEmail,
       subject: `Your booking ${booking.reference} is cancelled`,
-      text: `Hello ${booking.contactName},\n\nYour booking ${booking.reference} is cancelled.\n\nDetails: ${link}`,
+      text: `Hello ${booking.contactName},\n\nYour booking ${booking.reference} is cancelled.${booking.paymentStatus === "unpaid" ? "" : " We will email you about your refund."}\n\nDetails: ${link}`,
     });
   }
   return { ok: true };
