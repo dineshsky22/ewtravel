@@ -4,9 +4,10 @@
 // With JavaScript, the fields are checked here first with the same rules the search page uses.
 import { useId, useRef, useState } from "react";
 import { makeT, type Locale, type T } from "@/lib/i18n";
-import { AIRPORTS, airportLabel, findAirport } from "@/lib/airports";
+import { airportName } from "@/lib/airports";
+import { AirportInput } from "./airport-input";
 import {
-  addDays, CABINS, checkSearch, MAX_DAYS_AHEAD, SEARCH_TABS, type Errors, type Params, type SearchTab,
+  addDays, CABINS, checkSearch, legSuffix, MAX_DAYS_AHEAD, MAX_LEGS, SEARCH_TABS, type Errors, type Params, type SearchTab,
 } from "@/lib/search";
 
 type Props = {
@@ -144,44 +145,66 @@ function SearchButton({ children }: { children: React.ReactNode }) {
 const lastDay = (today: string) => addDays(today, MAX_DAYS_AHEAD);
 
 function FlightFields({ id, v, err, today, t }: FieldsProps) {
-  const [trip, setTrip] = useState(v.trip === "oneway" ? "oneway" : "return");
+  const [trip, setTrip] = useState(v.trip === "oneway" || v.trip === "multi" ? v.trip : "return");
+  const [legs, setLegs] = useState(Math.min(MAX_LEGS, Math.max(2, Number(v.legs) || 2)));
   const [depart, setDepart] = useState(v.depart ?? "");
-  const label = (code?: string) => {
-    if (!code) return "";
-    const a = findAirport(code);
-    return a ? airportLabel(a) : code;
-  };
-  const listId = `${id}-airports`;
+  const airport = (name: string, label: string) => (
+    <Field id={id} name={name} label={label} error={err[name]}>
+      {(p) => <AirportInput input={p} defaultValue={airportName(v[name])} placeholder={t("City or airport code")} />}
+    </Field>
+  );
   return (
     <div className="flex flex-col gap-4">
-      <fieldset className="flex gap-4 text-sm">
+      <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <legend className="sr-only">{t("Trip type")}</legend>
-        {[["return", "Return"], ["oneway", "One-way"]].map(([value, text]) => (
+        {[["return", "Return"], ["oneway", "One-way"], ["multi", "Multi-city"]].map(([value, text]) => (
           <label key={value} className="flex items-center gap-2">
             <input type="radio" name="trip" value={value} checked={trip === value} onChange={() => setTrip(value!)} className="accent-sky-700" />
             {t(text!)}
           </label>
         ))}
       </fieldset>
-      <datalist id={listId}>
-        {AIRPORTS.map((a) => <option key={a.code} value={airportLabel(a)}>{a.country}</option>)}
-      </datalist>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field id={id} name="from" label={t("From")} error={err.from}>
-          {(p) => <input {...p} list={listId} defaultValue={label(v.from)} placeholder={t("City or airport code")} autoComplete="off" />}
-        </Field>
-        <Field id={id} name="to" label={t("To")} error={err.to}>
-          {(p) => <input {...p} list={listId} defaultValue={label(v.to)} placeholder={t("City or airport code")} autoComplete="off" />}
-        </Field>
-        <Field id={id} name="depart" label={t("Depart")} error={err.depart}>
-          {(p) => <input {...p} type="date" min={today} max={lastDay(today)} value={depart} onChange={(e) => setDepart(e.target.value)} />}
-        </Field>
-        {trip === "return" ? (
-          <Field id={id} name="return" label={t("Return")} error={err.return}>
-            {(p) => <input {...p} type="date" min={depart || today} max={lastDay(today)} defaultValue={v.return} />}
+      {trip === "multi" ? (
+        <div className="flex flex-col gap-3">
+          <input type="hidden" name="legs" value={legs} />
+          {Array.from({ length: legs }, (_, k) => {
+            const n = legSuffix(k + 1);
+            return (
+              <fieldset key={k} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]">
+                <legend className="mb-1 text-sm font-semibold text-slate-700">{t("Flight {n}", { n: k + 1 })}</legend>
+                {airport(`from${n}`, t("From"))}
+                {airport(`to${n}`, t("To"))}
+                <Field id={id} name={`depart${n}`} label={t("Depart")} error={err[`depart${n}`]}>
+                  {(p) => <input {...p} type="date" min={today} max={lastDay(today)} defaultValue={v[`depart${n}`]} />}
+                </Field>
+                {k === legs - 1 && legs > 2 ? (
+                  <button type="button" onClick={() => setLegs(legs - 1)} className="h-11 self-end rounded-md px-3 text-sm text-slate-600 underline hover:text-slate-900">
+                    {t("Remove")}
+                  </button>
+                ) : <span aria-hidden className="hidden lg:block lg:w-16" />}
+              </fieldset>
+            );
+          })}
+          {legs < MAX_LEGS ? (
+            <button type="button" onClick={() => setLegs(legs + 1)} className="self-start rounded-md border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
+              + {t("Add another flight")}
+            </button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {airport("from", t("From"))}
+          {airport("to", t("To"))}
+          <Field id={id} name="depart" label={t("Depart")} error={err.depart}>
+            {(p) => <input {...p} type="date" min={today} max={lastDay(today)} value={depart} onChange={(e) => setDepart(e.target.value)} />}
           </Field>
-        ) : null}
-      </div>
+          {trip === "return" ? (
+            <Field id={id} name="return" label={t("Return")} error={err.return}>
+              {(p) => <input {...p} type="date" min={depart || today} max={lastDay(today)} defaultValue={v.return} />}
+            </Field>
+          ) : null}
+        </div>
+      )}
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Count id={id} name="adults" label={t("Adults (12+)")} min={1} max={9} value={v.adults} error={err.adults} />
         <Count id={id} name="children" label={t("Children (2–11)")} min={0} max={8} value={v.children} error={err.children} />

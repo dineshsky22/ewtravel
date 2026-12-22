@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SearchPanel } from "@/components/search/search-panel";
-import { makeT } from "@/lib/i18n";
+import { FlightResults } from "@/components/flights/flight-results";
+import { TestDataNote } from "@/components/flights/flight-parts";
+import { getFlightProvider, toFlightSearch } from "@/lib/flights";
+import { makeT, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { checkSearch, describeSearch, isSearchTab, SEARCH_TABS, todayMY, type Params } from "@/lib/search";
 
@@ -36,7 +39,8 @@ export default async function SearchPage({ params, searchParams }: {
           <>
             <h1 className="text-2xl font-semibold">{t(label)}</h1>
             <p className="mt-1 text-slate-600">{describeSearch(tab, values, t, locale)}</p>
-            {/* Results come from the supplier connections, which are built in their own tasks. */}
+            {tab === "flights" ? await flightResults(values, locale) : (
+            /* Results come from the supplier connections, which are built in their own tasks. */
             <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <p className="font-medium">{t("Live results are coming soon.")}</p>
               <p className="mt-2 text-slate-600">
@@ -44,6 +48,7 @@ export default async function SearchPage({ params, searchParams }: {
                 <Link href="/signup" className="text-sky-800 underline">{t("Create an account")}</Link>
               </p>
             </div>
+            )}
           </>
         ) : (
           <>
@@ -53,6 +58,37 @@ export default async function SearchPage({ params, searchParams }: {
         )}
       </section>
     </main>
+  );
+}
+
+/** Flight results from the supplier, or a note when there is no supplier or it does not answer. */
+async function flightResults(values: Params, locale: Locale) {
+  const t = makeT(locale);
+  const provider = getFlightProvider();
+  if (!provider) return <Notice title={t("Live results are coming soon.")} text={t("We are connecting our suppliers. Create an account to be ready to book.")} link={t("Create an account")} />;
+  const search = toFlightSearch(values);
+  try {
+    const offers = await provider.search(search);
+    return (
+      <>
+        {provider.testData ? <div className="mt-4"><TestDataNote t={t} /></div> : null}
+        <FlightResults offers={offers} query={new URLSearchParams(values as Record<string, string>).toString()} passengers={search.passengers} trip={values.trip ?? "return"} locale={locale} />
+      </>
+    );
+  } catch (error) {
+    console.error("Flight search failed", error);
+    return <Notice title={t("We could not load flights just now.")} text={t("Please try again in a minute.")} />;
+  }
+}
+
+function Notice({ title, text, link }: { title: string; text: string; link?: string }) {
+  return (
+    <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-8 text-center">
+      <p className="font-medium">{title}</p>
+      <p className="mt-2 text-slate-600">
+        {text}{link ? <>{" "}<Link href="/signup" className="text-sky-800 underline">{link}</Link></> : null}
+      </p>
+    </div>
   );
 }
 

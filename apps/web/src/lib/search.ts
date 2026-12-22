@@ -1,6 +1,7 @@
 // The five search tabs: field rules shared by the search panel (browser) and the search page (server).
 // Dates are plain "YYYY-MM-DD" strings in Malaysia time, so they never shift with the visitor's time zone.
 
+import { AIRPORTS } from "./airports";
 import { englishT, type Locale, type T } from "./i18n";
 
 export const SEARCH_TABS = [
@@ -76,10 +77,28 @@ function count(value: string | undefined, field: string, min: number, max: numbe
   return n;
 }
 
-/** "Kuala Lumpur (KUL)" or "kul" becomes "KUL". */
+/** "Kuala Lumpur (KUL)", "kul" or "Kuala Lumpur" becomes "KUL". */
 export function airportCode(value: string | undefined): string {
   const v = clean(value).toUpperCase();
-  return v.match(/\(([A-Z]{3})\)$/)?.[1] ?? (/^[A-Z]{3}$/.test(v) ? v : "");
+  return v.match(/\(([A-Z]{3})\)$/)?.[1] ?? (/^[A-Z]{3}$/.test(v) ? v : AIRPORTS.find((a) => a.city.toUpperCase() === v)?.code ?? "");
+}
+
+/** Multi-city searches have 2 to 4 flights. The first uses from/to/depart, the others from2/to2/depart2 and so on. */
+export const MAX_LEGS = 4;
+export const legSuffix = (i: number) => (i === 1 ? "" : `${i}`);
+
+export type FlightLeg = { from: string; to: string; date: string };
+
+/** The flights of a checked search, in order. A return trip is two legs. */
+export function flightLegs(v: Params): FlightLeg[] {
+  if (v.trip === "multi") {
+    return Array.from({ length: Number(v.legs) || 2 }, (_, k) => {
+      const n = legSuffix(k + 1);
+      return { from: v[`from${n}`] ?? "", to: v[`to${n}`] ?? "", date: v[`depart${n}`] ?? "" };
+    });
+  }
+  const out = { from: v.from ?? "", to: v.to ?? "", date: v.depart ?? "" };
+  return v.trip === "return" ? [out, { from: out.to, to: out.from, date: v.return ?? "" }] : [out];
 }
 
 export type SearchResult = { values: Params; errors: Errors };
@@ -89,17 +108,26 @@ export function checkSearch(tab: SearchTab, p: Params, today = todayMY(), t: T =
   const errors: Errors = {};
   switch (tab) {
     case "flights": {
-      const trip = p.trip === "oneway" ? "oneway" : "return";
-      const from = airportCode(p.from);
-      const to = airportCode(p.to);
-      if (!from) errors.from = t("Choose where you fly from.");
-      if (!to) errors.to = t("Choose where you fly to.");
-      else if (to === from) errors.to = t("Choose a different airport from where you fly from.");
-      const depart = futureDate(p.depart, "depart", t("departure date"), errors, today, t);
+      const trip = p.trip === "oneway" || p.trip === "multi" ? p.trip : "return";
+      const legCount = trip === "multi" ? Math.min(MAX_LEGS, Math.max(2, int(p.legs, 2))) : 1;
+      const legs: Params = {};
+      let previous = today;
+      for (let i = 1; i <= legCount; i++) {
+        const n = legSuffix(i);
+        const from = airportCode(p[`from${n}`]);
+        const to = airportCode(p[`to${n}`]);
+        if (!from) errors[`from${n}`] = t("Choose where you fly from.");
+        if (!to) errors[`to${n}`] = t("Choose where you fly to.");
+        else if (to === from) errors[`to${n}`] = t("Choose a different airport from where you fly from.");
+        const depart = futureDate(p[`depart${n}`], `depart${n}`, t("departure date"), errors, today, t);
+        if (i > 1 && depart && !errors[`depart${n}`] && depart < previous) errors[`depart${n}`] = t("Each flight must be on or after the one before it.");
+        if (depart) previous = depart;
+        Object.assign(legs, { [`from${n}`]: from, [`to${n}`]: to, [`depart${n}`]: depart });
+      }
       let ret = "";
       if (trip === "return") {
         ret = futureDate(p.return, "return", t("return date"), errors, today, t);
-        if (ret && depart && !errors.return && ret < depart) errors.return = t("The return date must be on or after the departure date.");
+        if (ret && legs.depart && !errors.return && ret < legs.depart) errors.return = t("The return date must be on or after the departure date.");
       }
       const adults = count(p.adults, "adults", 1, 9, 1, errors, t);
       const children = count(p.children, "children", 0, 8, 0, errors, t);
@@ -108,7 +136,10 @@ export function checkSearch(tab: SearchTab, p: Params, today = todayMY(), t: T =
       if (!errors.adults && !errors.children && adults + children > 9) errors.children = t("Up to 9 passengers per booking, not counting infants.");
       const cabin = p.cabin && p.cabin in CABINS ? p.cabin : "economy";
       return {
-        values: { trip, from, to, depart, ...(trip === "return" ? { return: ret } : {}), adults: `${adults}`, children: `${children}`, infants: `${infants}`, cabin },
+        values: {
+          trip, ...(trip === "multi" ? { legs: `${legCount}` } : {}), ...legs, ...(trip === "return" ? { return: ret } : {}),
+          adults: `${adults}`, children: `${children}`, infants: `${infants}`, cabin,
+        },
         errors,
       };
     }
@@ -168,8 +199,9 @@ export function describeSearch(tab: SearchTab, v: Params, t: T = englishT, local
     switch (tab) {
       case "flights":
         return [
-          `${v.from} ${to} ${v.to}`,
-          v.trip === "return" ? `${d(v.depart)} ${to} ${d(v.return)}` : `${d(v.depart)}, ${t("one-way")}`,
+          ...(v.trip === "multi"
+            ? flightLegs(v).map((l) => `${l.from} ${to} ${l.to} ${d(l.date)}`)
+            : [`${v.from} ${to} ${v.to}`, v.trip === "return" ? `${d(v.depart)} ${to} ${d(v.return)}` : `${d(v.depart)}, ${t("one-way")}`]),
           n(v.adults, "adult", "adults"),
           v.children !== "0" ? n(v.children, "child", "children") : "",
           v.infants !== "0" ? n(v.infants, "infant", "infants") : "",

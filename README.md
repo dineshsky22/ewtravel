@@ -60,6 +60,15 @@ A deposit is set per product (percent and days before travel); without one, cust
 If `npm install <package>` fails with "Cannot read properties of null (reading 'location')", the terminal's drive letter has
 a different case (`S:` or `s:`) from the one used for the first install. Open the folder with the other case and run it again.
 
+## Flights
+
+Until a flight supplier account is approved, flight search uses made-up test flights (`src/lib/flights/test-provider.ts`):
+the same search always gives the same flights and prices, and the pages say they are examples. They are on in development
+and off in production unless `ALLOW_TEST_FLIGHTS=true`. A real supplier needs one file like the test one and one line in
+`src/lib/flights/index.ts`.
+
+The apps use `/api/v1/flights/search` and `/api/v1/flights/offer` with the same query as the website, and `/api/v1/airports?q=`.
+
 ## Change the database
 
 1. Edit `apps/web/src/db/schema.ts`.
