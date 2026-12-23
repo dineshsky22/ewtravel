@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
-  // Staff upload images of up to 5 MB through forms.
-  experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Staff upload images of up to 5 MB, and corporate requests carry up to 20 MB of documents.
+  experimental: { serverActions: { bodySizeLimit: "21mb" } },
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   async headers() {
     return [

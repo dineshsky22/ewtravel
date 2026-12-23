@@ -380,6 +380,50 @@ export const files = pgTable("files", {
   createdAt: createdAt(),
 }, (t) => [index().on(t.entityType, t.entityId)]);
 
+// ---------- Corporate enquiries ----------
+
+export const organisationType = pgEnum("organisation_type", ["company", "government", "ngo", "education", "other"]);
+export const corporateTravelType = pgEnum("corporate_travel_type", ["domestic", "international", "group", "event", "custom"]);
+export const enquiryStatus = pgEnum("enquiry_status", ["new", "in_progress", "quoted", "closed"]);
+
+/**
+ * Quotation requests from the business page. The organisation is kept as typed here;
+ * organisation accounts with their own users come with the corporate accounts task.
+ * Documents are rows in `files` with entity_type 'enquiry_document'.
+ */
+export const enquiries = pgTable("enquiries", {
+  id: id(),
+  reference: text().notNull().unique(),
+  status: enquiryStatus().notNull().default("new"),
+  organisationName: text().notNull(),
+  organisationType: organisationType().notNull(),
+  contactName: text().notNull(),
+  jobTitle: text(),
+  email: text().notNull(),
+  phone: text().notNull(),
+  travelType: corporateTravelType().notNull(),
+  destination: text().notNull(),
+  departOn: date(),
+  returnOn: date(),
+  travellers: integer().notNull(),
+  details: text().notNull(),
+  locale: text().notNull().default("en"),
+  /** Set when the person was logged in. */
+  userId: uuid().references(() => users.id),
+  handledById: uuid().references(() => users.id),
+  staffNote: text(),
+  /** Stops a double click from sending the same request twice. */
+  submissionKey: uuid().notNull().unique(),
+  ip: inet(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.status, t.createdAt),
+  index().on(t.ip, t.createdAt),
+  check("enquiries_travellers_check", sql`${t.travellers} between 1 and 9999`),
+  check("enquiries_dates_check", sql`${t.departOn} is null or ${t.returnOn} is null or ${t.returnOn} >= ${t.departOn}`),
+]);
+
 // ---------- Website content ----------
 
 export const contentKind = pgEnum("content_kind", ["banner", "destination", "offer", "reason", "testimonial", "article"]);

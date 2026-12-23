@@ -93,6 +93,14 @@ The map uses OpenStreetMap's free tiles, which suit light use. Before a busy lau
 
 The apps use `/api/v1/hotels/search` and `/api/v1/hotels/<id>` with the same query as the website.
 
+## Corporate requests
+
+`/corporate` is the business page with the quotation request form. A request gets a `QR-` reference, an
+acknowledgement email to the sender, and, when `CORPORATE_EMAIL` is set, a note to the corporate team. Staff with
+`enquiries.manage` (booking staff and admins) see requests under Corporate requests in the admin, download the
+documents, and set a status and note. Up to 5 documents of 10 MB each are accepted: PDF, JPG, PNG, Word (.docx)
+and Excel (.xlsx).
+
 ## Change the database
 
 1. Edit `apps/web/src/db/schema.ts`.

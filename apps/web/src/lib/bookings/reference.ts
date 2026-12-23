@@ -6,3 +6,5 @@ const code = (length: number) => Array.from({ length }, () => ALPHABET[randomInt
 
 export const newBookingReference = () => `EW-${code(8)}`;
 export const newCaseNumber = () => `CN-${code(8)}`;
+/** Corporate quotation requests. */
+export const newEnquiryReference = () => `QR-${code(8)}`;

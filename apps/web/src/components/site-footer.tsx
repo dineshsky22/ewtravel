@@ -32,6 +32,7 @@ export async function SiteFooter() {
           <h2 className="mb-3 text-sm font-semibold text-white">{t("Book")}</h2>
           <ul className="flex flex-col gap-2 text-sm">
             {SEARCH_TABS.map((tab) => <li key={tab.key}><Link href={`/${tab.key}`} className={link}>{t(tab.label)}</Link></li>)}
+            <li><Link href="/corporate" className={link}>{t("Corporate travel")}</Link></li>
           </ul>
         </nav>
         <nav aria-label={t("Your account")}>

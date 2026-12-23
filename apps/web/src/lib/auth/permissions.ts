@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   "bookings.read": "See bookings",
   "bookings.manage": "Create and change bookings",
   "cases.manage": "Handle cancellation and change requests",
+  "enquiries.manage": "Handle corporate quotation requests",
   "payments.read": "See payments",
   "payments.refund": "Approve refunds",
   "products.manage": "Create and publish products",
@@ -48,7 +49,7 @@ export const ROLES: readonly RoleDefinition[] = [
     key: "booking_staff",
     name: "Booking staff",
     description: "Handles bookings, changes and cancellations for customers.",
-    permissions: ["admin.access", "users.read", "bookings.read", "bookings.manage", "cases.manage", "payments.read"],
+    permissions: ["admin.access", "users.read", "bookings.read", "bookings.manage", "cases.manage", "enquiries.manage", "payments.read"],
   },
   {
     key: "finance",

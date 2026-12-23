@@ -9,7 +9,7 @@ import { MobileMenu } from "./mobile-menu";
 export async function SiteHeader() {
   const [user, locale] = await Promise.all([getCurrentUser(), getLocale()]);
   const t = makeT(locale);
-  const links = SEARCH_TABS.map((tab) => ({ href: `/${tab.key}`, label: t(tab.label) }));
+  const links = [...SEARCH_TABS.map((tab) => ({ href: `/${tab.key}`, label: t(tab.label) })), { href: "/corporate", label: t("Corporate") }];
   const account = user
     ? [
         ...(user.kind === "staff" ? [{ href: "/admin", label: t("Staff admin") }] : [{ href: "/account/bookings", label: t("My bookings") }]),
