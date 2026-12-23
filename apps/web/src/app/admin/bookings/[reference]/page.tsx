@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { BookingBadge, CaseBadge, PaymentBadge, PaymentStateBadge, RefundBadge } from "@/components/booking-parts";
 import { requireStaff } from "@/lib/auth/current";
 import { CASE_KIND, dateMY, dateTimeMY, FULFILMENT_STATUS, NEXT_STATUS, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
-import { getBooking, hasVoucher } from "@/lib/bookings/service";
+import { BookedFlight } from "@/components/flights/booked-flight";
+import { getBooking, getPassportEnds, hasVoucher } from "@/lib/bookings/service";
+import { hasETicket, isFlightSnapshot } from "@/lib/flights/booking";
 import { formatMoney } from "@/lib/money";
 import { listBookingPayments, overpaidBy, paymentOptions } from "@/lib/payments/service";
 import { CheckPayment, CheckRefund, RefundForm } from "../../payments/forms";
-import { CaseReply, ItemForm, StatusButtons, SupplierButton } from "./forms";
+import { CaseReply, CheckTicketsButton, ItemForm, StatusButtons, SupplierButton } from "./forms";
 
 export default async function AdminBookingPage({ params }: { params: Promise<{ reference: string }> }) {
   const actor = await requireStaff("bookings.read");
@@ -19,6 +21,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
   const canRefund = actor.permissions.has("payments.refund");
   const [history, options] = await Promise.all([listBookingPayments(booking.id), paymentOptions(booking)]);
   const extra = overpaidBy(booking, options);
+  const passports = booking.items.some((i) => i.type === "flight") ? await getPassportEnds(booking.id) : {};
   return (
     <div className="flex max-w-4xl flex-col gap-8">
       <div>
@@ -27,6 +30,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <BookingBadge status={booking.status} /><PaymentBadge status={booking.paymentStatus} />
           {hasVoucher(booking) ? <a href={`/account/bookings/${booking.reference}/voucher`} className="text-sm text-sky-800 underline">Voucher (PDF)</a> : null}
+          {hasETicket(booking) ? <a href={`/account/bookings/${booking.reference}/e-ticket`} className="text-sm text-sky-800 underline">E-ticket (PDF)</a> : null}
         </div>
       </div>
 
@@ -38,7 +42,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
             actor.permissions.has("users.read") ? <Link href={`/admin/users/${booking.customerId}`} className="text-sky-800 underline">account</Link> : null
           ) : <span className="text-slate-500">(no account yet: it appears in My Bookings once they sign up and confirm this email)</span>}
         </dd>
-        <dt className="text-slate-500">Total</dt><dd>{formatMoney(booking.totalAmount, booking.currency)}, price checked {dateTimeMY(booking.priceCheckedAt)}</dd>
+        <dt className="text-slate-500">Total</dt><dd>{formatMoney(booking.totalAmount, booking.currency)}{booking.discountAmount ? ` after ${formatMoney(booking.discountAmount, booking.currency)} promotion` : ""}, price checked {dateTimeMY(booking.priceCheckedAt)}</dd>
         <dt className="text-slate-500">Paid</dt>
         <dd>
           {formatMoney(options.paid, booking.currency)}{options.refunded ? `, refunded ${formatMoney(options.refunded, booking.currency)}` : ""}
@@ -51,7 +55,17 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Items</h2>
-        {booking.items.map((item) => (
+        {booking.items.map((item) => isFlightSnapshot(item.snapshot) ? (
+          <BookedFlight key={item.id} s={item.snapshot} status={item.fulfilmentStatus} pnr={item.supplierReference} travellers={booking.travellers}
+            currency={booking.currency} paid={options.paid > 0} passports={passports}>
+            {canManage && open && item.fulfilmentStatus === "requested" ? (
+              <div className="mt-4 flex flex-col gap-3 border-t border-slate-200 pt-4">
+                {item.supplierReference ? <CheckTicketsButton itemId={item.id} /> : null}
+                <ItemForm itemId={item.id} status={item.fulfilmentStatus} reference={item.supplierReference ?? ""} confirmed={booking.status === "confirmed"} flight />
+              </div>
+            ) : null}
+          </BookedFlight>
+        ) : (
           <div key={item.id} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
             <p><strong>{item.title}</strong>, {dateMY(item.startsAt)}, quantity {item.quantity}, {formatMoney(item.amount, booking.currency)}</p>
             <p className="text-sm text-slate-600">{FULFILMENT_STATUS[item.fulfilmentStatus]}{item.supplierReference ? `, supplier reference ${item.supplierReference}` : ""}</p>

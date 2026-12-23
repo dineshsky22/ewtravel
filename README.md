@@ -69,6 +69,17 @@ and off in production unless `ALLOW_TEST_FLIGHTS=true`. A real supplier needs on
 
 The apps use `/api/v1/flights/search` and `/api/v1/flights/offer` with the same query as the website, and `/api/v1/airports?q=`.
 
+Booking: the customer chooses a fare, enters each traveller as on the passport (needed unless every airport is in Malaysia),
+adds extras and a promotion code, then pays. Payment sends the order to the airline; the flight becomes "issued" and the
+booking "confirmed" only when every traveller has a ticket number, and only then can the e-ticket PDF be downloaded. If the
+airline holds the seats without tickets, staff press "Check with the airline" on the booking. With the test flights, a first
+traveller with the surname `Pending` gets tickets only on that check, and `Fail` is refused by the airline.
+
+Passport numbers are encrypted with `DATA_ENCRYPTION_KEY` (32 random bytes in base64, `openssl rand -base64 32`). Keep a copy
+in the company password manager: without it the saved passport numbers cannot be read. Staff see only the last 3 digits.
+
+Staff can email a fare to a customer from the fare page, manage codes under Promotions, and see Flight sales (with a CSV).
+
 ## Change the database
 
 1. Edit `apps/web/src/db/schema.ts`.

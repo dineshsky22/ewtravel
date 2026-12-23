@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { FareRules, SliceDetails, sliceLabel, TestDataNote } from "@/components/flights/flight-parts";
+import { QuoteForm } from "@/components/flights/quote-form";
+import { getCurrentUser } from "@/lib/auth/current";
 import { getFlightProvider, toFlightSearch } from "@/lib/flights";
 import { makeT } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
@@ -41,6 +43,7 @@ export default async function FarePage({ searchParams }: { searchParams: Promise
     );
   }
 
+  const staff = (await getCurrentUser())?.permissions.has("bookings.manage") ?? false;
   const changed = Number.isSafeInteger(seen) && seen > 0 && seen !== fare.total;
   const legs = offer.slices;
   return (
@@ -103,13 +106,21 @@ export default async function FarePage({ searchParams }: { searchParams: Promise
 
           <section className="rounded-xl border border-sky-200 bg-sky-50 p-5 text-sm">
             <h2 className="font-semibold">{t("Next: traveller details and payment")}</h2>
-            <p className="mt-1 text-slate-700">
-              {t("Online flight booking opens soon. Until then, our team can book this fare for you: quote {flights} and {fare}.", {
-                flights: legs.flatMap((s) => s.segments.map((g) => g.flightNumber)).join(", "),
-                fare: fare.name,
-              })}
-            </p>
+            <p className="mt-1 text-slate-700">{t("Enter the travellers as on their passports, then pay. The airline issues your e-ticket after payment.")}</p>
+            <Link
+              href={`/flights/checkout?${new URLSearchParams({ ...(values as Record<string, string>), offer: offer.id, fare: fare.code, seen: String(fare.total) })}`}
+              className="mt-3 block rounded-md bg-orange-600 px-4 py-2 text-center font-semibold text-white hover:bg-orange-700"
+            >
+              {t("Continue")}
+            </Link>
           </section>
+          {staff ? (
+            <section className="rounded-xl border border-slate-200 bg-white p-5 text-sm">
+              <h2 className="font-semibold">Send this fare to a customer</h2>
+              <p className="mt-1 text-slate-600">Staff only. The customer gets this page by email and books it themselves.</p>
+              <div className="mt-3"><QuoteForm link={`/flights/fare?${new URLSearchParams({ ...(values as Record<string, string>), offer: offer.id, fare: fare.code, seen: String(fare.total) })}`} /></div>
+            </section>
+          ) : null}
         </aside>
       </div>
     </main>

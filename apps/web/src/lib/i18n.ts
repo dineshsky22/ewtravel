@@ -172,7 +172,7 @@ export const MS: Record<string, string> = {
   Remove: "Buang",
   "Each flight must be on or after the one before it.": "Setiap penerbangan mesti pada atau selepas penerbangan sebelumnya.",
   "Test flights.": "Penerbangan ujian.",
-  "These flights and prices are examples while we connect our airline supplier. They cannot be booked.": "Penerbangan dan harga ini hanya contoh sementara kami menyambungkan pembekal syarikat penerbangan. Ia tidak boleh ditempah.",
+  "These flights and prices are examples while we connect our airline supplier. Bookings made with them are tests, not valid for travel.": "Penerbangan dan harga ini hanya contoh sementara kami menyambungkan pembekal syarikat penerbangan. Tempahan dengannya ialah ujian dan tidak sah untuk perjalanan.",
   "No flights found for this search.": "Tiada penerbangan ditemui untuk carian ini.",
   "Try other dates, a nearby airport or another cabin.": "Cuba tarikh lain, lapangan terbang berdekatan atau kelas lain.",
   "No flights match these filters.": "Tiada penerbangan sepadan dengan penapis ini.",
@@ -246,5 +246,6 @@ export const MS: Record<string, string> = {
   Total: "Jumlah",
   "Taxes and airport charges included.": "Termasuk cukai dan caj lapangan terbang.",
   "Next: traveller details and payment": "Seterusnya: butiran pengembara dan bayaran",
-  "Online flight booking opens soon. Until then, our team can book this fare for you: quote {flights} and {fare}.": "Tempahan penerbangan dalam talian dibuka tidak lama lagi. Sementara itu, pasukan kami boleh menempah tambang ini untuk anda: nyatakan {flights} dan {fare}.",
+  "Enter the travellers as on their passports, then pay. The airline issues your e-ticket after payment.": "Masukkan butiran pengembara seperti dalam pasport, kemudian bayar. Syarikat penerbangan mengeluarkan e-tiket anda selepas bayaran.",
+  Continue: "Teruskan",
 };

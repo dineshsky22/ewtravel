@@ -255,7 +255,12 @@ export async function getBooking(reference: string) {
   if (!booking) return null;
   const [items, people, cases] = await Promise.all([
     db.select().from(bookingItems).where(eq(bookingItems.bookingId, booking.id)).orderBy(bookingItems.createdAt),
-    db.select({ id: travellers.id, fullName: travellers.fullName }).from(travellers).where(eq(travellers.bookingId, booking.id)).orderBy(travellers.createdAt),
+    // Never the passport number: staff screens show it masked through getPassportEnds().
+    db.select({
+      id: travellers.id, fullName: travellers.fullName, type: travellers.type, title: travellers.title, givenNames: travellers.givenNames,
+      surname: travellers.surname, dateOfBirth: travellers.dateOfBirth, nationality: travellers.nationality,
+      passportExpiresOn: travellers.passportExpiresOn, ticketNumber: travellers.ticketNumber,
+    }).from(travellers).where(eq(travellers.bookingId, booking.id)).orderBy(travellers.createdAt),
     db.select().from(bookingCases).where(eq(bookingCases.bookingId, booking.id)).orderBy(desc(bookingCases.createdAt)),
   ]);
   return { ...booking, items, travellers: people, cases };
@@ -268,8 +273,16 @@ export async function getCustomerBooking(userId: string, reference: string) {
   return booking?.customerId === userId ? booking : null;
 }
 
-/** A voucher proves a confirmed trip, so it exists only once the booking is confirmed. */
-export const hasVoucher = (booking: { status: string }) => booking.status === "confirmed" || booking.status === "completed";
+/** A voucher proves a confirmed trip, so it exists only once the booking is confirmed. Flights have an e-ticket instead. */
+export const hasVoucher = (booking: { status: string; items?: { type: string }[] }) =>
+  (booking.status === "confirmed" || booking.status === "completed") && !(booking.items?.length && booking.items.every((i) => i.type === "flight"));
+
+/** Staff see only the last digits of each passport number. */
+export async function getPassportEnds(bookingId: string): Promise<Record<string, string>> {
+  const { decrypt, maskEnd } = await import("@/lib/crypto");
+  const rows = await getDb().select({ id: travellers.id, enc: travellers.passportNumberEncrypted }).from(travellers).where(eq(travellers.bookingId, bookingId));
+  return Object.fromEntries(rows.filter((r) => r.enc).map((r) => [r.id, maskEnd(decrypt(r.enc!))]));
+}
 
 // ---------- Status and supplier ----------
 
@@ -307,10 +320,14 @@ export async function setBookingStatus(bookingId: string, to: BookingStatus, act
   });
   const link = `${siteUrl()}/account/bookings/${booking.reference}`;
   if (to === "confirmed") {
+    const kinds = await getDb().select({ type: bookingItems.type }).from(bookingItems).where(eq(bookingItems.bookingId, bookingId));
+    const flight = kinds.some((k) => k.type === "flight");
     await mail({
       to: booking.contactEmail,
-      subject: `Your booking ${booking.reference} is confirmed`,
-      text: `Hello ${booking.contactName},\n\nYour booking ${booking.reference} is confirmed.\n\nDownload your voucher from My Bookings: ${link}`,
+      subject: flight ? `Your e-ticket for booking ${booking.reference}` : `Your booking ${booking.reference} is confirmed`,
+      text: flight
+        ? `Hello ${booking.contactName},\n\nThe airline has issued your tickets for booking ${booking.reference}.\n\nDownload your e-ticket from My Bookings: ${link}`
+        : `Hello ${booking.contactName},\n\nYour booking ${booking.reference} is confirmed.\n\nDownload your voucher from My Bookings: ${link}`,
     });
   } else if (to === "cancelled") {
     await mail({
@@ -350,7 +367,10 @@ export async function fulfilBooking(bookingId: string, actorId: string | null, i
   for (const item of items) {
     const [supplier] = item.supplierId ? await db.select().from(suppliers).where(eq(suppliers.id, item.supplierId)) : [];
     try {
-      const answer = await connectionFor(supplier ?? null).fulfil({
+      // Flights are booked with the flight supplier from the fare the customer chose, not from a product.
+      const answer = item.type === "flight" && !item.productId
+        ? await (await import("@/lib/flights/booking")).orderFlight(booking, item)
+        : await connectionFor(supplier ?? null).fulfil({
         bookingReference: booking.reference,
         itemId: item.id,
         productId: item.productId,
@@ -358,7 +378,7 @@ export async function fulfilBooking(bookingId: string, actorId: string | null, i
         startsAt: item.startsAt,
         contactName: booking.contactName,
         travellers: people.map((p) => p.fullName),
-      });
+        });
       await db.update(bookingItems).set({ fulfilmentStatus: answer.status, supplierReference: answer.supplierReference ?? null })
         .where(and(eq(bookingItems.id, item.id), eq(bookingItems.fulfilmentStatus, "requested")));
       await audit({ actorId, action: "booking.sent_to_supplier", entityType: "booking", entityId: bookingId, after: { item: item.id, ...answer }, ip });
@@ -380,12 +400,18 @@ export async function setItemFulfilment(
   if (!actor.permissions.has("bookings.manage")) return { ok: false, error: "You cannot change bookings." };
   const db = getDb();
   const [item] = await db
-    .select({ bookingId: bookingItems.bookingId, before: bookingItems.fulfilmentStatus, status: bookings.status })
+    .select({ bookingId: bookingItems.bookingId, before: bookingItems.fulfilmentStatus, status: bookings.status, type: bookingItems.type })
     .from(bookingItems).innerJoin(bookings, eq(bookings.id, bookingItems.bookingId)).where(eq(bookingItems.id, itemId));
   if (!item) return { ok: false, error: "Item not found." };
   if (item.status !== "pending" && item.status !== "confirmed") return { ok: false, error: "This booking is closed." };
   if (item.status === "confirmed" && to !== "confirmed" && to !== "issued") {
     return { ok: false, error: "This booking is already confirmed. Cancel it instead." };
+  }
+  // A flight is ticketed only when the airline has given every traveller a ticket number, never by hand.
+  if (item.type === "flight" && to === "issued") {
+    const missing = await db.select({ id: travellers.id }).from(travellers)
+      .where(and(eq(travellers.bookingId, item.bookingId), isNull(travellers.ticketNumber))).limit(1);
+    if (missing.length) return { ok: false, error: "Every traveller needs a ticket number from the airline first. Use Check with the airline." };
   }
   await db.update(bookingItems).set({ fulfilmentStatus: to, supplierReference }).where(eq(bookingItems.id, itemId));
   await audit({

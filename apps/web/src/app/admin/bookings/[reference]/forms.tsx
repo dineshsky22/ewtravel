@@ -2,7 +2,7 @@
 import { useActionState } from "react";
 import { FormMessage, SubmitButton, TextArea } from "@/components/form";
 import type { BookingStatus } from "@/lib/bookings/labels";
-import { answerCase, changeBookingStatus, sendToSupplier, updateItem } from "../actions";
+import { answerCase, changeBookingStatus, checkFlightTickets, sendToSupplier, updateItem } from "../actions";
 
 export function SupplierButton({ bookingId, unpaid }: { bookingId: string; unpaid: boolean }) {
   const [state, action] = useActionState(sendToSupplier, undefined);
@@ -16,9 +16,23 @@ export function SupplierButton({ bookingId, unpaid }: { bookingId: string; unpai
   );
 }
 
-export function ItemForm({ itemId, status, reference, confirmed }: { itemId: string; status: string; reference: string; confirmed: boolean }) {
+export function CheckTicketsButton({ itemId }: { itemId: string }) {
+  const [state, action] = useActionState(checkFlightTickets, undefined);
+  return (
+    <form action={action} className="flex flex-col items-start gap-2">
+      <FormMessage error={state?.message} success={state?.success} />
+      <input type="hidden" name="itemId" value={itemId} />
+      <SubmitButton plain pendingText="Asking…">Check with the airline</SubmitButton>
+    </form>
+  );
+}
+
+export function ItemForm({ itemId, status, reference, confirmed, flight = false }: { itemId: string; status: string; reference: string; confirmed: boolean; flight?: boolean }) {
   const [state, action] = useActionState(updateItem, undefined);
-  const options = [...(confirmed ? [] : [["requested", "Requested"]]), ["confirmed", "Confirmed"], ["issued", "Issued (ticket or voucher exists)"], ...(confirmed ? [] : [["failed", "Failed"]])];
+  // Flights are issued by the airline's answer, so staff can only record that the airline refused.
+  const options = flight
+    ? [["requested", "Requested"], ["failed", "Failed"]]
+    : [...(confirmed ? [] : [["requested", "Requested"]]), ["confirmed", "Confirmed"], ["issued", "Issued (ticket or voucher exists)"], ...(confirmed ? [] : [["failed", "Failed"]])];
   const box = "rounded-md border border-slate-300 bg-white px-3 py-2 text-sm";
   return (
     <form action={action} className="flex flex-col gap-2">

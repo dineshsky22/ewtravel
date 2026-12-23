@@ -148,6 +148,36 @@ export const productTranslations = pgTable("product_translations", {
   description: text(),
 }, (t) => [primaryKey({ columns: [t.productId, t.locale] })]);
 
+// ---------- Promotions ----------
+
+export const discountKind = pgEnum("discount_kind", ["percent", "amount"]);
+
+/** Promotion codes customers type at checkout. `value` is a percent (1-100) or an amount in sen. */
+export const promotions = pgTable("promotions", {
+  id: id(),
+  /** Stored in capitals; customers may type any case. */
+  code: text().notNull().unique(),
+  description: text().notNull(),
+  kind: discountKind().notNull(),
+  value: integer().notNull(),
+  /** Null means every product type. */
+  productType: productType(),
+  minSpend: money(),
+  startsOn: date().notNull(),
+  endsOn: date().notNull(),
+  /** Null means no limit. */
+  maxUses: integer(),
+  usedCount: integer().notNull().default(0),
+  isActive: boolean().notNull().default(true),
+  createdById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  check("promotions_value_check", sql`${t.value} > 0 and (${t.kind} = 'amount' or ${t.value} <= 100)`),
+  check("promotions_uses_check", sql`${t.usedCount} >= 0 and (${t.maxUses} is null or ${t.usedCount} <= ${t.maxUses})`),
+  check("promotions_dates_check", sql`${t.endsOn} >= ${t.startsOn}`),
+]);
+
 // ---------- Bookings ----------
 
 export const bookingStatus = pgEnum("booking_status", [
@@ -183,6 +213,9 @@ export const bookings = pgTable("bookings", {
   balanceDueOn: date(),
   /** Last time the price was rechecked with the supplier. */
   priceCheckedAt: at(),
+  /** A promotion code used on this booking. `totalAmount` is already after the discount. */
+  promotionId: uuid().references(() => promotions.id),
+  discountAmount: money().notNull().default(0),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -215,10 +248,20 @@ export const bookingItems = pgTable("booking_items", {
   check("booking_items_amount_check", sql`${t.amount} >= 0 and ${t.quantity} > 0`),
 ]);
 
+export const travellerType = pgEnum("traveller_type", ["adult", "child", "infant"]);
+
 export const travellers = pgTable("travellers", {
   id: id(),
   bookingId: uuid().notNull().references(() => bookings.id, { onDelete: "cascade" }),
   fullName: text().notNull(),
+  /** Flights: name parts as on the passport, and the age group the fare was priced for. */
+  title: text(),
+  givenNames: text(),
+  surname: text(),
+  type: travellerType(),
+  gender: text(),
+  /** The airline's e-ticket number, once the ticket is issued. */
+  ticketNumber: text(),
   dateOfBirth: date(),
   nationality: text(),
   /** Encrypted in the app (AES-256-GCM) before it is saved. Never log it. */

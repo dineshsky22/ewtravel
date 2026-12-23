@@ -16,6 +16,8 @@ export const PERMISSIONS = {
   "payments.refund": "Approve refunds",
   "products.manage": "Create and publish products",
   "content.manage": "Edit website content",
+  "promotions.manage": "Create and stop promotion codes",
+  "reports.read": "See sales reports",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -52,13 +54,13 @@ export const ROLES: readonly RoleDefinition[] = [
     key: "finance",
     name: "Finance",
     description: "Checks payments and approves refunds.",
-    permissions: ["admin.access", "users.read", "bookings.read", "payments.read", "payments.refund", "audit.read"],
+    permissions: ["admin.access", "users.read", "bookings.read", "payments.read", "payments.refund", "audit.read", "reports.read"],
   },
   {
     key: "content_editor",
     name: "Content editor",
     description: "Edits products and website content.",
-    permissions: ["admin.access", "products.manage", "content.manage"],
+    permissions: ["admin.access", "products.manage", "content.manage", "promotions.manage"],
   },
   {
     key: "support",

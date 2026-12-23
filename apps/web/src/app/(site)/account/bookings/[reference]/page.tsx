@@ -5,7 +5,9 @@ import { BookingBadge, CaseBadge, PaymentBadge, PaymentStateBadge, RefundBadge }
 import { FormMessage } from "@/components/form";
 import { requireUser } from "@/lib/auth/current";
 import { CASE_KIND, dateMY, dateTimeMY, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
+import { BookedFlight } from "@/components/flights/booked-flight";
 import { getCustomerBooking, hasVoucher, type Snapshot } from "@/lib/bookings/service";
+import { hasETicket, isFlightSnapshot } from "@/lib/flights/booking";
 import { formatMoney } from "@/lib/money";
 import { listBookingPayments, paymentOptions, syncPayment } from "@/lib/payments/service";
 import { getStripe } from "@/lib/payments/stripe";
@@ -57,13 +59,21 @@ export default async function MyBookingPage({ params, searchParams }: {
         <h1 className="mt-2 text-2xl font-semibold">Booking {booking.reference}</h1>
         <div className="mt-2 flex flex-wrap gap-2"><BookingBadge status={booking.status} /><PaymentBadge status={booking.paymentStatus} /></div>
       </div>
-      {isNew ? <FormMessage success={`Thank you. We received your booking and emailed ${booking.contactEmail}. We will email you again when it is confirmed.`} /> : null}
+      {isNew ? <FormMessage success={booking.items.some((i) => i.type === "flight")
+        ? `Your flight booking is saved and we emailed ${booking.contactEmail}. Pay below to book the seats; the airline then issues your e-ticket.`
+        : `Thank you. We received your booking and emailed ${booking.contactEmail}. We will email you again when it is confirmed.`} /> : null}
       {returned ? <FormMessage {...returned} /> : null}
+      {hasETicket(booking) ? (
+        <a href={`/account/bookings/${booking.reference}/e-ticket`} className="self-start rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900">Download e-ticket (PDF)</a>
+      ) : null}
       {hasVoucher(booking) ? (
         <a href={`/account/bookings/${booking.reference}/voucher`} className="self-start rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900">Download voucher (PDF)</a>
       ) : null}
 
       {booking.items.map((item) => {
+        if (isFlightSnapshot(item.snapshot)) {
+          return <BookedFlight key={item.id} s={item.snapshot} status={item.fulfilmentStatus} pnr={item.supplierReference} travellers={booking.travellers} currency={booking.currency} paid={options.paid > 0} />;
+        }
         const s = item.snapshot as Snapshot;
         return (
           <section key={item.id} className="rounded-xl border border-slate-200 p-5">
@@ -76,7 +86,7 @@ export default async function MyBookingPage({ params, searchParams }: {
       })}
 
       <dl className="grid grid-cols-[8rem_1fr] gap-y-2">
-        <dt className="text-slate-500">Total</dt><dd className="font-semibold">{formatMoney(booking.totalAmount, booking.currency)}</dd>
+        <dt className="text-slate-500">Total</dt><dd className="font-semibold">{formatMoney(booking.totalAmount, booking.currency)}{booking.discountAmount ? <span className="font-normal text-slate-600"> (after {formatMoney(booking.discountAmount, booking.currency)} off)</span> : null}</dd>
         <dt className="text-slate-500">Contact</dt><dd>{booking.contactName}, {booking.contactEmail}{booking.contactPhone ? `, ${booking.contactPhone}` : ""}</dd>
         <dt className="text-slate-500">Travellers</dt><dd>{booking.travellers.map((t) => t.fullName).join(", ")}</dd>
         {booking.customerNote ? <><dt className="text-slate-500">Note</dt><dd className="whitespace-pre-line">{booking.customerNote}</dd></> : null}

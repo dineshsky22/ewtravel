@@ -129,7 +129,7 @@ export function FareRules({ fare, t }: { fare: Fare; t: T }) {
 export function TestDataNote({ t }: { t: T }) {
   return (
     <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-      <strong>{t("Test flights.")}</strong> {t("These flights and prices are examples while we connect our airline supplier. They cannot be booked.")}
+      <strong>{t("Test flights.")}</strong> {t("These flights and prices are examples while we connect our airline supplier. Bookings made with them are tests, not valid for travel.")}
     </p>
   );
 }

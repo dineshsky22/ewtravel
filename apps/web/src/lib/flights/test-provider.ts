@@ -3,7 +3,7 @@
 // Routes follow real hubs (a Singapore Airlines flight from Penang to Tokyo goes via Singapore), but times and prices are made up.
 import { findAirport, type Airport } from "@/lib/airports";
 import type { FlightLeg } from "@/lib/search";
-import type { Cabin, Fare, FlightProvider, FlightSearch, Offer, PassengerPrice, Segment, Slice } from "./types";
+import type { Cabin, Extra, Fare, FlightProvider, FlightSearch, Offer, OrderAnswer, OrderRequest, PassengerPrice, Segment, Slice } from "./types";
 
 type Carrier = {
   code: string;
@@ -245,6 +245,41 @@ function buildOffers(search: FlightSearch): Offer[] {
   return [...offers.values()];
 }
 
+// ---------- Extras and tickets ----------
+
+function testExtras(offer: Offer, fare: Fare): Extra[] {
+  const lowCost = CARRIERS.find((c) => c.code === offer.owner.code)?.lowCost ?? false;
+  const legs = offer.slices.length;
+  const extras: Extra[] = [];
+  if (fare.checkedBagKg < 40) {
+    extras.push({ code: "BAG20", name: "Extra checked bag, 20 kg", description: "On every flight of this trip.", amount: legs * (lowCost ? 4500 : 9000), infants: false });
+  }
+  if (fare.seats === "paid") {
+    extras.push({ code: "SEAT", name: "Choose a standard seat", description: "Pick your seat when you check in, on every flight.", amount: legs * 2000, infants: false });
+  }
+  if (!fare.meal) {
+    extras.push({ code: "MEAL", name: "Hot meal", description: "One meal on every flight.", amount: legs * 1800, infants: false });
+  }
+  return extras;
+}
+
+/**
+ * Test answers, chosen by the first traveller's surname so every case can be tried:
+ * PENDING: the airline holds the booking but issues tickets later. FAIL: the airline refuses. Anything else: issued.
+ */
+function testOrder(request: OrderRequest, later: boolean): OrderAnswer {
+  const surname = request.passengers[0]?.surname.toUpperCase() ?? "";
+  if (surname === "FAIL") return { status: "failed", reason: "The airline could not book these seats (test)." };
+  const seed = hash(request.idempotencyKey);
+  const pnr = Array.from({ length: 6 }, (_, i) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[(seed >>> (i * 5)) % 32]).join("");
+  if (surname === "PENDING" && !later) return { status: "pending", pnr };
+  return {
+    status: "issued",
+    pnr,
+    tickets: request.passengers.map((p, i) => ({ passengerId: p.id, number: `999-${String(hash(`${request.idempotencyKey}:${i}`) % 10_000_000_000).padStart(10, "0")}` })),
+  };
+}
+
 export const testFlights: FlightProvider = {
   testData: true,
   async search(search) {
@@ -252,5 +287,12 @@ export const testFlights: FlightProvider = {
   },
   async getOffer(search, offerId) {
     return buildOffers(search).find((o) => o.id === offerId) ?? null;
+  },
+  extras: testExtras,
+  async createOrder(request) {
+    return testOrder(request, false);
+  },
+  async checkOrder(_pnr, request) {
+    return testOrder(request, true);
   },
 };

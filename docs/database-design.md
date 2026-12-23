@@ -38,8 +38,8 @@ erDiagram
 3. **No double charge.** `payments.idempotency_key` is unique, and so is each webhook
    (`payment_events.gateway` + `event_id`).
 4. **No card details.** Only the gateway's reference is stored.
-5. **Passport numbers are encrypted** by the app before saving, and never logged. The encryption
-   code comes with the Flights 2 task.
+5. **Passport numbers are encrypted** by the app before saving (AES-256-GCM, `src/lib/crypto.ts`), and never
+   logged. Staff screens show the last 3 digits only.
 6. **A booking keeps what was sold.** `booking_items.snapshot` holds the fare, room, inclusions and
    cancellation policy at the time of booking, so later product edits do not change it.
 7. **Live search results are not products.** `products` holds what staff publish. Flight and hotel
@@ -70,13 +70,13 @@ Limits to build for, from Stripe's documentation on that date:
 - FPX refunds can take up to 6 weeks. Show them as `processing` until Stripe's webhook confirms.
 - Touch 'n Go is behind a waitlist for Malaysian accounts. Do not promise it yet.
 
-## Tables now in the database (20)
+## Tables now in the database (21)
 
 | Area | Tables |
 | --- | --- |
 | People and access | `users`, `sessions`, `auth_tokens`, `roles`, `role_permissions`, `user_roles`, `audit_logs` |
 | Catalogue | `suppliers`, `products`, `product_translations` |
-| Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases` |
+| Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases`, `promotions` |
 | Payments | `payments`, `payment_events`, `refunds` |
 | Files | `files` |
 | Website content | `content_items`, `site_settings` |
@@ -129,6 +129,8 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 - **No answer from a supplier** leaves the item `requested`. Staff check with the supplier first, because the booking may exist.
 - **Staff bookings** join a customer's account only when that email is confirmed. Otherwise a stranger who signed up with the address would see the trip.
 - **Requests** (`booking_cases`) get a case number, one open request of each kind per booking. Approving a cancellation cancels the booking; Finance then refunds what the policy allows.
+- **Flights** have no product: the fare the customer chose is the item's snapshot, and `fulfilBooking()` orders it from the flight supplier (`src/lib/flights`). The item is `issued` only when every traveller has a `travellers.ticket_number`; staff cannot set it by hand. Flights get an e-ticket PDF instead of a voucher.
+- **Promotions** are counted in the same transaction as the booking, so a use limit holds when two people book at once. `bookings.discount_amount` is already taken off `total_amount`.
 - The voucher uses the PDF's built-in Latin fonts. Names in other scripts print as `?`, so the form asks for the name on the passport or IC.
 
 ## Website content
@@ -146,7 +148,6 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 | SOS numbers | `countries`, `emergency_contacts` (official source and verified date required before publishing), `embassies` |
 | Holiday packages | `package_departures`, `package_days`, `package_prices` |
 | Hotels (staff-managed) | `hotel_rooms`, `hotel_rates` |
-| Promotions | `promotions`, `promotion_uses` |
 | Corporate enquiries | `organisations`, `enquiries` |
 | Corporate accounts and approvals | `organisation_members`, `travel_requests`, `approval_steps`, `approvals` |
 | Quotations | `quotations`, `quotation_versions`, `quotation_lines` (old versions are never overwritten) |

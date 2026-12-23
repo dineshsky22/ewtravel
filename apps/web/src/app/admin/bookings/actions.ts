@@ -69,3 +69,15 @@ export async function findBooking(form: FormData): Promise<void> {
   const [exact] = await getDb().select({ reference: bookings.reference }).from(bookings).where(eq(bookings.reference, q.toUpperCase()));
   redirect(exact ? `/admin/bookings/${exact.reference}` : `/admin/bookings?${new URLSearchParams({ q, status: text(form.get("status")) })}`);
 }
+
+export async function checkFlightTickets(_prev: FormState, form: FormData): Promise<FormState> {
+  const actor = await requireStaff("bookings.manage");
+  const id = text(form.get("itemId"));
+  if (!isUuid(id)) return { message: "Item not found." };
+  const { checkTicketing } = await import("@/lib/flights/booking");
+  const result = await checkTicketing(id, actor, (await requestInfo()).ip);
+  if (!result.ok) return { message: result.error };
+  return result.status === "issued" ? { success: "The airline issued the tickets. The customer has been emailed the e-ticket." }
+    : result.status === "failed" ? { message: "The airline says these seats could not be booked." }
+    : { success: "The airline has not issued the tickets yet. Check again later." };
+}
