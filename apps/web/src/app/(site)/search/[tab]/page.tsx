@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { SearchPanel } from "@/components/search/search-panel";
 import { FlightResults } from "@/components/flights/flight-results";
 import { TestDataNote } from "@/components/flights/flight-parts";
+import { HotelResults } from "@/components/hotels/hotel-results";
 import { getFlightProvider, toFlightSearch } from "@/lib/flights";
+import { getHotelProvider, toHotelSearch } from "@/lib/hotels";
 import { makeT, type Locale } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { checkSearch, describeSearch, isSearchTab, SEARCH_TABS, todayMY, type Params } from "@/lib/search";
@@ -39,7 +41,7 @@ export default async function SearchPage({ params, searchParams }: {
           <>
             <h1 className="text-2xl font-semibold">{t(label)}</h1>
             <p className="mt-1 text-slate-600">{describeSearch(tab, values, t, locale)}</p>
-            {tab === "flights" ? await flightResults(values, locale) : (
+            {tab === "flights" ? await flightResults(values, locale) : tab === "hotels" ? await hotelResults(values, locale) : (
             /* Results come from the supplier connections, which are built in their own tasks. */
             <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-8 text-center">
               <p className="font-medium">{t("Live results are coming soon.")}</p>
@@ -78,6 +80,25 @@ async function flightResults(values: Params, locale: Locale) {
   } catch (error) {
     console.error("Flight search failed", error);
     return <Notice title={t("We could not load flights just now.")} text={t("Please try again in a minute.")} />;
+  }
+}
+
+async function hotelResults(values: Params, locale: Locale) {
+  const t = makeT(locale);
+  const provider = getHotelProvider();
+  if (!provider) return <Notice title={t("Live results are coming soon.")} text={t("We are connecting our suppliers. Create an account to be ready to book.")} link={t("Create an account")} />;
+  const search = toHotelSearch(values);
+  try {
+    const results = await provider.search(search);
+    return (
+      <>
+        {provider.testData ? <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"><strong>{t("Test hotels.")}</strong> {t("These hotels and prices are examples while we connect our hotel supplier.")}</p> : null}
+        <HotelResults results={results} requests={search.rooms} nights={search.nights} query={new URLSearchParams(values as Record<string, string>).toString()} locale={locale} />
+      </>
+    );
+  } catch (error) {
+    console.error("Hotel search failed", error);
+    return <Notice title={t("We could not load hotels just now.")} text={t("Please try again in a minute.")} />;
   }
 }
 

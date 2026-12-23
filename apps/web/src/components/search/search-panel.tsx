@@ -7,7 +7,7 @@ import { makeT, type Locale, type T } from "@/lib/i18n";
 import { airportName } from "@/lib/airports";
 import { AirportInput } from "./airport-input";
 import {
-  addDays, CABINS, checkSearch, legSuffix, MAX_DAYS_AHEAD, MAX_LEGS, SEARCH_TABS, type Errors, type Params, type SearchTab,
+  addDays, CABINS, checkSearch, hotelRooms, legSuffix, MAX_DAYS_AHEAD, MAX_LEGS, MAX_ROOMS, ROOM_LIMITS, SEARCH_TABS, type RoomRequest, type Errors, type Params, type SearchTab,
 } from "@/lib/search";
 
 type Props = {
@@ -224,6 +224,9 @@ function FlightFields({ id, v, err, today, t }: FieldsProps) {
 
 function HotelFields({ id, v, err, today, t }: FieldsProps) {
   const [checkin, setCheckin] = useState(v.checkin ?? "");
+  const [rooms, setRooms] = useState<RoomRequest[]>(() => (v.rooms ? hotelRooms(v) : [{ adults: 2, children: 0, ages: [] }]));
+  const setRoom = (i: number, patch: Partial<RoomRequest>) => setRooms(rooms.map((r, k) => (k === i ? { ...r, ...patch } : r)));
+  const select = "h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600";
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
@@ -237,10 +240,57 @@ function HotelFields({ id, v, err, today, t }: FieldsProps) {
           {(p) => <input {...p} type="date" min={checkin ? addDays(checkin, 1) : addDays(today, 1)} max={addDays(lastDay(today), 30)} defaultValue={v.checkout} />}
         </Field>
       </div>
-      <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Count id={id} name="rooms" label={t("Rooms")} min={1} max={8} value={v.rooms} error={err.rooms} />
-        <Count id={id} name="adults" label={t("Adults")} min={1} max={16} value={v.adults ?? "2"} error={err.adults} />
-        <Count id={id} name="children" label={t("Children")} min={0} max={8} value={v.children} error={err.children} />
+      <input type="hidden" name="rooms" value={rooms.length} />
+      <div className="flex flex-col gap-3">
+        {rooms.map((r, i) => {
+          const n = i + 1;
+          const ageError = err[`ages${n}`];
+          return (
+            <fieldset key={i} className="flex flex-wrap items-end gap-3">
+              <legend className="mb-1 text-sm font-semibold text-slate-700">{t("Room {n}", { n })}</legend>
+              <label className="flex w-28 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {t("Adults")}
+                <select name={`a${n}`} value={r.adults} onChange={(e) => setRoom(i, { adults: Number(e.target.value) })} aria-invalid={err[`a${n}`] ? true : undefined} className={select}>
+                  {Array.from({ length: ROOM_LIMITS.adults }, (_, k) => k + 1).map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </label>
+              <label className="flex w-28 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                {t("Children")}
+                <select name={`c${n}`} value={r.children} onChange={(e) => {
+                  const c = Number(e.target.value);
+                  setRoom(i, { children: c, ages: Array.from({ length: c }, (_, k) => r.ages[k] ?? -1) });
+                }} className={select}>
+                  {Array.from({ length: ROOM_LIMITS.children + 1 }, (_, k) => k).map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              </label>
+              {r.ages.map((age, k) => (
+                <label key={k} className="flex w-32 flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  {t("Age of child {n}", { n: k + 1 })}
+                  <select value={age} onChange={(e) => setRoom(i, { ages: r.ages.map((x, j) => (j === k ? Number(e.target.value) : x)) })}
+                    aria-invalid={ageError && age < 0 ? true : undefined} className={select}>
+                    <option value={-1}>{t("Choose")}</option>
+                    {Array.from({ length: 18 }, (_, x) => x).map((x) => <option key={x} value={x}>{x === 0 ? t("Under 1") : x}</option>)}
+                  </select>
+                </label>
+              ))}
+              <input type="hidden" name={`ages${n}`} value={r.ages.filter((x) => x >= 0).join(",")} />
+              {rooms.length > 1 ? (
+                <button type="button" onClick={() => setRooms(rooms.filter((_, k) => k !== i))} className="h-11 px-2 text-sm text-slate-600 underline hover:text-slate-900">
+                  {t("Remove")}
+                </button>
+              ) : null}
+              {ageError ? <p className="w-full text-sm text-red-700">{ageError}</p> : null}
+            </fieldset>
+          );
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {rooms.length < MAX_ROOMS ? (
+          <button type="button" onClick={() => setRooms([...rooms, { adults: 2, children: 0, ages: [] }])}
+            className="rounded-md border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
+            + {t("Add a room")}
+          </button>
+        ) : <span />}
         <SearchButton>{t("Search hotels")}</SearchButton>
       </div>
     </div>

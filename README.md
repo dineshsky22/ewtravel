@@ -80,6 +80,19 @@ in the company password manager: without it the saved passport numbers cannot be
 
 Staff can email a fare to a customer from the fare page, manage codes under Promotions, and see Flight sales (with a CSV).
 
+## Hotels
+
+Until a hotel supplier account is approved, hotel search uses made-up test hotels in about 20 cities (`src/lib/hotels`),
+on in development and off in production unless `ALLOW_TEST_HOTELS=true`. Each search room has its own adults and children
+with ages; children under 2 stay in a cot and do not count towards a room's limits. Results and the room page show the price
+of the whole stay for every room, taxes included, and Malaysia's tourism tax separately because it is paid at the hotel.
+A room that does not fit its group cannot be chosen, and the server checks the choice again.
+
+The map uses OpenStreetMap's free tiles, which suit light use. Before a busy launch, switch `TILE_URL` in
+`src/components/hotels/hotel-map.tsx` to a paid tile service.
+
+The apps use `/api/v1/hotels/search` and `/api/v1/hotels/<id>` with the same query as the website.
+
 ## Change the database
 
 1. Edit `apps/web/src/db/schema.ts`.

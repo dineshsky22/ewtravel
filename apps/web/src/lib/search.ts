@@ -101,6 +101,27 @@ export function flightLegs(v: Params): FlightLeg[] {
   return v.trip === "return" ? [out, { from: out.to, to: out.from, date: v.return ?? "" }] : [out];
 }
 
+/** Hotel rooms in one search, and what one room can hold. */
+export const MAX_ROOMS = 8;
+export const ROOM_LIMITS = { adults: 4, children: 3 } as const;
+export type RoomRequest = { adults: number; children: number; ages: number[] };
+
+/** The rooms of a checked hotel search, in order. */
+export function hotelRooms(v: Params): RoomRequest[] {
+  return Array.from({ length: Number(v.rooms) || 1 }, (_, k) => {
+    const i = k + 1;
+    return {
+      adults: Number(v[`a${i}`]) || 1,
+      children: Number(v[`c${i}`]) || 0,
+      ages: (v[`ages${i}`] ?? "").split(",").filter(Boolean).map(Number),
+    };
+  });
+}
+
+export function nightsBetween(checkin: string, checkout: string): number {
+  return daysBetween(checkin, checkout);
+}
+
 export type SearchResult = { values: Params; errors: Errors };
 
 /** Checks one tab's fields. `values` is the cleaned search, ready to put back in the URL. */
@@ -154,11 +175,18 @@ export function checkSearch(tab: SearchTab, p: Params, today = todayMY(), t: T =
         if (nights < 1) errors.checkout = t("Check-out must be at least one day after check-in.");
         else if (nights > 30) errors.checkout = t("Stays can be up to 30 nights. For longer stays, contact us.");
       }
-      const rooms = count(p.rooms, "rooms", 1, 8, 1, errors, t);
-      const adults = count(p.adults, "adults", 1, 16, 2, errors, t);
-      const children = count(p.children, "children", 0, 8, 0, errors, t);
-      if (!errors.rooms && !errors.adults && adults < rooms) errors.adults = t("Each room needs at least one adult.");
-      return { values: { destination, checkin, checkout, rooms: `${rooms}`, adults: `${adults}`, children: `${children}` }, errors };
+      const rooms = count(p.rooms, "rooms", 1, MAX_ROOMS, 1, errors, t);
+      const occupancy: Params = {};
+      for (let i = 1; i <= Math.min(Math.max(rooms, 1), MAX_ROOMS); i++) {
+        const adults = count(p[`a${i}`], `a${i}`, 1, ROOM_LIMITS.adults, 2, errors, t);
+        const children = count(p[`c${i}`], `c${i}`, 0, ROOM_LIMITS.children, 0, errors, t);
+        const ages = clean(p[`ages${i}`], 40).split(",").map((x) => x.trim()).filter(Boolean);
+        if (!errors[`c${i}`] && (ages.length !== children || ages.some((x) => !/^\d{1,2}$/.test(x) || Number(x) > 17))) {
+          errors[`ages${i}`] = t("Give the age of each child, 0 to 17.");
+        }
+        Object.assign(occupancy, { [`a${i}`]: `${adults}`, [`c${i}`]: `${children}`, ...(children ? { [`ages${i}`]: ages.join(",") } : {}) });
+      }
+      return { values: { destination, checkin, checkout, rooms: `${rooms}`, ...occupancy }, errors };
     }
     case "packages": {
       const destination = text(p.destination, "destination", t("Enter a country or city."), errors);
@@ -207,11 +235,15 @@ export function describeSearch(tab: SearchTab, v: Params, t: T = englishT, local
           v.infants !== "0" ? n(v.infants, "infant", "infants") : "",
           t(CABINS[v.cabin as keyof typeof CABINS] ?? "Economy"),
         ];
-      case "hotels":
+      case "hotels": {
+        const rooms = hotelRooms(v);
+        const adults = String(rooms.reduce((x, r) => x + r.adults, 0));
+        const children = String(rooms.reduce((x, r) => x + r.children, 0));
         return [
-          v.destination, `${d(v.checkin)} ${to} ${d(v.checkout)}`, n(v.rooms, "room", "rooms"), n(v.adults, "adult", "adults"),
-          v.children !== "0" ? n(v.children, "child", "children") : "",
+          v.destination, `${d(v.checkin)} ${to} ${d(v.checkout)}`, n(v.rooms, "room", "rooms"), n(adults, "adult", "adults"),
+          children !== "0" ? n(children, "child", "children") : "",
         ];
+      }
       case "packages":
         return [v.destination, v.month ? format(`${v.month}-01`, { month: "long", year: "numeric" }) : t("any month"), n(v.travellers, "traveller", "travellers")];
       case "activities":
