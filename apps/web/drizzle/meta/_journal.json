@@ -71,6 +71,13 @@
       "when": 1798093217358,
       "tag": "0009_assistant",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798094210860,
+      "tag": "0010_stored_files",
+      "breakpoints": true
     }
   ]
 }

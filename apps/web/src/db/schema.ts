@@ -2,7 +2,7 @@
 // Design notes and the planned tables for later modules: docs/database-design.md
 import { sql } from "drizzle-orm";
 import {
-  type AnyPgColumn, bigint, boolean, check, date, index, inet, integer, jsonb, pgEnum, pgTable,
+  type AnyPgColumn, bigint, boolean, check, customType, date, index, inet, integer, jsonb, pgEnum, pgTable,
   primaryKey, text, timestamp, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
@@ -381,6 +381,18 @@ export const files = pgTable("files", {
   uploadedById: uuid().references(() => users.id),
   createdAt: createdAt(),
 }, (t) => [index().on(t.entityType, t.entityId)]);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => "bytea",
+  fromDriver: (v) => Buffer.from(v),
+});
+
+/** File bytes, used only when FILE_STORAGE=database (hosts without a lasting disk, such as the demo site). */
+export const storedFiles = pgTable("stored_files", {
+  storageKey: text().primaryKey(),
+  bytes: bytea().notNull(),
+  createdAt: createdAt(),
+});
 
 // ---------- Corporate enquiries ----------
 

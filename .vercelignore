@@ -1,0 +1,9 @@
+apps/mobile
+docs/client
+**/node_modules
+**/.next
+**/.data
+**/certificates
+**/.env
+**/.env.*
+!**/.env.example

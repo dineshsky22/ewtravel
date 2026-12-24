@@ -119,6 +119,30 @@ year ago are marked for checking again. The apps read the same published data fr
 `npm run db:demo` adds numbers for Malaysia, Singapore, Thailand and Japan from their official pages; staff check
 them again before launch.
 
+## Demo site on Vercel
+
+The demo site runs on Vercel with a Neon PostgreSQL database and sample data. The Vercel project's Root Directory
+is `apps/web`. Environment variables:
+
+| Variable | Demo value |
+| --- | --- |
+| `DATABASE_URL` | Set by the Neon integration |
+| `SITE_URL` | The site's address, for links in emails |
+| `DATA_ENCRYPTION_KEY` | `openssl rand -base64 32` |
+| `CRON_SECRET` | 32 or more random characters |
+| `ALLOW_TEST_FLIGHTS`, `ALLOW_TEST_HOTELS`, `ALLOW_TEST_SUPPLIER` | `true` (sample flights, hotels and supplier) |
+| `DEMO_PAYMENTS` | `true` (test payment page, no money moves) |
+| `ALLOW_CONSOLE_MAIL` | `true` (emails go to the function logs) |
+| `FILE_STORAGE` | `database` (Vercel has no lasting disk) |
+| `ANTHROPIC_API_KEY` | Optional; without it the assistant uses the demo planner |
+
+Database setup, run once from `apps/web` with `DATABASE_URL` set to the Neon address: `npm run db:migrate`,
+`npm run db:seed`, `ALLOW_DEMO_DATA=true npm run db:demo`, then `npm run admin:create -- --email <email> --name "<name>"`.
+
+Limits of the demo host: Vercel accepts request bodies up to 4.5 MB, so corporate documents above that size are
+refused there; the scheduled payment check is not needed without Stripe. The live site moves to the company's own
+server, with Stripe, real suppliers and email.
+
 ## Travel assistant
 
 `/assistant` on the website and Trip planner in the app suggest destinations, day-by-day plans, budgets and activities,

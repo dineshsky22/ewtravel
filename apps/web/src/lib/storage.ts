@@ -1,23 +1,36 @@
-// Uploaded files, kept outside the database. Today that is a folder on the server's disk.
-// To move to cloud storage, change only save() and readStored() here.
+// Uploaded files. Normally a folder on the server's disk (UPLOADS_DIR). With FILE_STORAGE=database the bytes go in the
+// stored_files table instead, for hosts without a lasting disk. To move to cloud storage, change only save(),
+// readStored() and discardStored() here.
 import "server-only";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { files } from "@/db/schema";
+import { files, storedFiles } from "@/db/schema";
 
 export const PUBLIC_IMAGE = "public_image";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const root = () => path.resolve(/* turbopackIgnore: true */ process.env.UPLOADS_DIR ?? ".data/uploads");
 
+const inDatabase = () => process.env.FILE_STORAGE === "database";
+
 async function save(key: string, bytes: Buffer) {
+  if (inDatabase()) {
+    await getDb().insert(storedFiles).values({ storageKey: key, bytes });
+    return;
+  }
   await mkdir(root(), { recursive: true });
   await writeFile(path.join(root(), key), bytes, { flag: "wx" });
 }
 
-export function readStored(key: string): Promise<Buffer> {
+export async function readStored(key: string): Promise<Buffer> {
+  if (inDatabase()) {
+    const [row] = await getDb().select({ bytes: storedFiles.bytes }).from(storedFiles).where(eq(storedFiles.storageKey, path.basename(key)));
+    if (!row) throw new Error("Stored file not found.");
+    return row.bytes;
+  }
   return readFile(path.join(root(), path.basename(key)));
 }
 
@@ -109,5 +122,9 @@ export async function storeDocuments(documents: Document[]): Promise<StagedFile[
 }
 
 export async function discardStored(staged: StagedFile[]): Promise<void> {
+  if (inDatabase()) {
+    if (staged.length) await getDb().delete(storedFiles).where(inArray(storedFiles.storageKey, staged.map((f) => f.storageKey))).catch(() => undefined);
+    return;
+  }
   await Promise.all(staged.map((f) => unlink(path.join(root(), f.storageKey)).catch(() => undefined)));
 }
