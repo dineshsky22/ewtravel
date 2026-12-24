@@ -69,10 +69,10 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
     ) : null,
     featured: featured.length ? <Grid cols="lg:grid-cols-3">{featured.map((p) => <li key={p.id}><ProductCard product={p} locale={locale} /></li>)}</Grid> : null,
     destinations: items.destination.length ? (
-      <ul className="mt-10 grid auto-rows-[15rem] gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {items.destination.map((i, n) => (
-          <li key={i.id} className={n === 0 ? "sm:col-span-2 sm:row-span-2" : ""}>
-            <Destination href={i.linkUrl} image={imageUrl(i.imageFileId)} title={title(i)} text={summary(i)} big={n === 0} />
+      <ul className="mt-10 grid auto-rows-[14rem] grid-cols-2 gap-4 sm:auto-rows-[16rem] md:grid-cols-3 lg:grid-cols-4">
+        {items.destination.map((i) => (
+          <li key={i.id}>
+            <Destination href={i.linkUrl} image={imageUrl(i.imageFileId)} title={title(i)} text={summary(i)} />
           </li>
         ))}
       </ul>
@@ -192,19 +192,19 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
   );
 }
 
-/** A destination photo with its name on it. The first one is shown bigger. */
-function Destination({ href, image, title, text, big }: { href: string | null; image: string | null; title: string; text: string; big: boolean }) {
+/** A destination photo with its name on it. A place without a photo gets a general travel photo. */
+function Destination({ href, image, title, text }: { href: string | null; image: string | null; title: string; text: string }) {
   const inside = (
     <>
-      {image ? <Image src={image} alt="" fill sizes={big ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} className="object-cover transition-transform duration-700 group-hover:scale-110" /> : null}
+      <Image src={image ?? "/images/islands.jpg"} alt="" fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw" className="object-cover transition-transform duration-700 group-hover:scale-110" />
       <div className="absolute inset-0 bg-gradient-to-t from-sky-950/85 via-sky-950/20 to-transparent" />
       <div className="relative">
-        <h3 className={`font-display font-semibold ${big ? "text-3xl sm:text-4xl" : "text-2xl"}`}>{title}</h3>
-        {text ? <p className={`mt-1 text-white/80 ${big ? "max-w-md" : "line-clamp-2 text-sm"}`}>{text}</p> : null}
+        <h3 className="font-display text-xl font-semibold sm:text-2xl">{title}</h3>
+        {text ? <p className="mt-1 line-clamp-2 text-xs text-white/80 sm:text-sm">{text}</p> : null}
       </div>
     </>
   );
-  const style = "group relative flex h-full flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-sky-800 to-sky-950 p-6 text-white shadow-lg shadow-slate-900/10";
+  const style = "group relative flex h-full flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-sky-800 to-sky-950 p-4 text-white shadow-lg sm:p-5 shadow-slate-900/10";
   return href ? <Link href={href} className={style}>{inside}</Link> : <div className={style}>{inside}</div>;
 }
 

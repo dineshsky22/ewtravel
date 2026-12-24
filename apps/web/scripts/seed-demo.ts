@@ -262,6 +262,9 @@ const DESTINATIONS = [
   { photo: "langkawi", en: "Langkawi", ms: "Langkawi", summaryEn: "Island beaches for the whole family.", summaryMs: "Pantai pulau untuk seluruh keluarga.", link: "/products/langkawi-family-fun" },
   { photo: "kyoto", en: "Kyoto", ms: "Kyoto", summaryEn: "Temples, gardens and old streets.", summaryMs: "Kuil, taman dan jalan lama.", link: "/products/tokyo-kyoto-discovery" },
   { photo: "kinabalu", en: "Sabah", ms: "Sabah", summaryEn: "Mount Kinabalu and marine parks.", summaryMs: "Gunung Kinabalu dan taman laut.", link: "/products/kinabalu-adventure" },
+  { photo: "singapore", en: "Singapore", ms: "Singapura", summaryEn: "Gardens, Sentosa and hawker food.", summaryMs: "Taman, Sentosa dan makanan penjaja.", link: "/products/singapore-city-break" },
+  { photo: "phuket", en: "Phuket", ms: "Phuket", summaryEn: "Turquoise bays and Phi Phi islands.", summaryMs: "Teluk biru dan pulau Phi Phi.", link: "/products/phuket-phi-phi-getaway" },
+  { photo: "maldives", en: "Maldives", ms: "Maldives", summaryEn: "Overwater villas and coral reefs.", summaryMs: "Vila atas air dan terumbu karang.", link: "/products/maldives-overwater-escape" },
 ];
 
 async function storePhoto(name: string, entityId: string): Promise<string> {
@@ -364,17 +367,18 @@ try {
     await db.update(products).set({ imageFileId: await storePhoto(photo, product.id) }).where(eq(products.id, product.id));
     console.log(`Added photo: ${slug}`);
   }
-  // Homepage destinations, only when there are none yet.
-  const [anyDestination] = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.kind, "destination")).limit(1);
-  if (!anyDestination) {
+  // Homepage destinations: each demo place is added once, so places added by staff stay and are not repeated.
+  {
     for (const [position, d] of DESTINATIONS.entries()) {
+      const [had] = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.kind, "destination"), eq(contentItems.titleEn, d.en))).limit(1);
+      if (had) continue;
       const id = randomUUID();
       await db.insert(contentItems).values({
         id, kind: "destination", status: "published", titleEn: d.en, titleMs: d.ms, summaryEn: d.summaryEn, summaryMs: d.summaryMs,
         linkUrl: d.link, position, imageFileId: await storePhoto(d.photo, id),
       });
+      console.log(`Added destination: ${d.en}`);
     }
-    console.log("Added homepage destinations");
   }
   // Homepage offers, sample reviews and articles, each only when there are none of that kind yet.
   const none = async (kind: "offer" | "testimonial" | "article") =>
