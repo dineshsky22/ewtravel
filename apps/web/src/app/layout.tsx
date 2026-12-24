@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import { getLocale } from "@/lib/locale";
 import { siteUrl } from "@/lib/mailer";
 import "./globals.css";
+
+const heading = Playfair_Display({ subsets: ["latin"], variable: "--font-heading", display: "swap" });
+const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export function generateMetadata(): Metadata {
   const open = process.env.ALLOW_INDEXING === "true";
@@ -16,8 +20,8 @@ export function generateMetadata(): Metadata {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang={await getLocale()}>
-      <body className="bg-white text-slate-900 antialiased">{children}</body>
+    <html lang={await getLocale()} className={`${heading.variable} ${body.variable}`}>
+      <body className="bg-white font-sans text-slate-900 antialiased">{children}</body>
     </html>
   );
 }

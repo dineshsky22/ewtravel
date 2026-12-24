@@ -27,7 +27,7 @@ export function EnquiryForm({ locale, today, defaults }: { locale: Locale; today
 
   const options = (list: readonly (readonly [string, string])[]) => [["", t("Choose…")] as const, ...list.map(([value, label]) => [value, t(label)] as const)];
   return (
-    <form action={submit} className="grid gap-4 sm:grid-cols-2" noValidate>
+    <form action={submit} className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0" noValidate>
       <div className="sm:col-span-2"><FormMessage error={state?.message} /></div>
       <input type="hidden" name="submissionKey" value={submissionKey} />
       <div aria-hidden="true" className="hidden">

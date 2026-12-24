@@ -1,13 +1,13 @@
 "use client";
 import { useFormStatus } from "react-dom";
 
-const BOX = "rounded-md border border-slate-300 bg-white px-3 py-2 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600";
+const BOX = "min-w-0 max-w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600";
 
 type Common = { label: string; name: string; error?: string; hint?: string };
 
 function Wrap({ label, name, error, hint, children }: Common & { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={name} className="text-sm font-medium text-slate-800">{label}</label>
       {children}
       {hint && !error ? <p id={`${name}-hint`} className="text-sm text-slate-500">{hint}</p> : null}
@@ -36,7 +36,7 @@ export function Select({ label, name, error, hint, options, defaultValue }: Comm
   return (
     <Wrap {...common}>
       {/* The key makes React keep the chosen value after the form is sent back with an error. */}
-      <select id={name} name={name} key={defaultValue} defaultValue={defaultValue} className={`${BOX} h-[42px]`} {...aria(common)}>
+      <select id={name} name={name} key={defaultValue} defaultValue={defaultValue} className={`${BOX} h-[46px]`} {...aria(common)}>
         {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
     </Wrap>
@@ -52,8 +52,8 @@ export function SubmitButton({ children, pendingText, name, value, plain }: { ch
       value={value}
       disabled={pending}
       className={plain
-        ? "rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-        : "rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900 disabled:opacity-60"}
+        ? "rounded-full border border-slate-300 bg-white px-5 py-2.5 font-medium text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"
+        : "rounded-full bg-sky-900 px-6 py-2.5 font-semibold text-white shadow-md shadow-sky-950/15 transition hover:bg-sky-800 disabled:opacity-60"}
     >
       {pending ? (pendingText ?? "Please wait…") : children}
     </button>

@@ -1,1 +1,67 @@
 @import "tailwindcss";
+
+/* EW Travel look: deep navy (the "sky" scale), warm gold (the "orange" scale) and warm greys (the "slate" scale).
+   Changing a scale here restyles every page that uses it. */
+@theme {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), ui-serif, Georgia, serif;
+
+  --color-sky-50: #f2f6fa;
+  --color-sky-100: #e2ebf3;
+  --color-sky-200: #c4d5e5;
+  --color-sky-300: #96b3cc;
+  --color-sky-400: #6189ad;
+  --color-sky-500: #3f6a8f;
+  --color-sky-600: #2c5478;
+  --color-sky-700: #204466;
+  --color-sky-800: #173556;
+  --color-sky-900: #0f2541;
+  --color-sky-950: #08172b;
+
+  --color-orange-50: #fbf7ee;
+  --color-orange-100: #f5ebd2;
+  --color-orange-200: #ebd6a5;
+  --color-orange-300: #ddba72;
+  --color-orange-400: #d0a04c;
+  --color-orange-500: #bb8733;
+  --color-orange-600: #976519;
+  --color-orange-700: #7c5216;
+  --color-orange-800: #644317;
+  --color-orange-900: #533817;
+
+  --color-slate-50: #f8f6f1;
+  --color-slate-100: #f0ede6;
+  --color-slate-200: #e3ded3;
+  --color-slate-300: #cdc6b8;
+  --color-slate-400: #9d9688;
+  --color-slate-500: #736d62;
+  --color-slate-600: #59544b;
+  --color-slate-700: #433f38;
+  --color-slate-800: #2c2a25;
+  --color-slate-900: #1c1b18;
+  --color-slate-950: #0f0e0c;
+
+  --animate-rise: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  h1, h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+  ::selection {
+    background: var(--color-orange-200);
+    color: var(--color-sky-950);
+  }
+  input, select, textarea {
+    accent-color: var(--color-sky-800);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise { animation: none; }
+}

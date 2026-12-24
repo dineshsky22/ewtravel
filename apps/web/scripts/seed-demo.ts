@@ -1,6 +1,9 @@
 // Test suppliers and products for development, one of each supplier connection, and sample holiday packages. Refuses to run on a real database server
 // unless ALLOW_DEMO_DATA=true. Safe to run again: it skips what is already there.
-import { eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { and, eq, isNull } from "drizzle-orm";
 import { openDb, schema } from "./db.ts";
 
 if (!process.env.DATABASE_URL?.startsWith("pglite://") && process.env.ALLOW_DEMO_DATA !== "true") {
@@ -8,7 +11,7 @@ if (!process.env.DATABASE_URL?.startsWith("pglite://") && process.env.ALLOW_DEMO
   process.exit(1);
 }
 const { db, close } = await openDb();
-const { suppliers, products, productTranslations, sosCountries, emergencyContacts } = schema;
+const { suppliers, products, productTranslations, sosCountries, emergencyContacts, files, storedFiles, contentItems } = schema;
 
 const DEMO = [
   {
@@ -125,6 +128,32 @@ const PACKAGES = [
   },
 ];
 
+// Demo photos from public/images (see CREDITS.md there), stored like an image a staff member uploads.
+const PHOTOS: Record<string, string> = {
+  "bali-island-escape": "bali", "tokyo-kyoto-discovery": "kyoto", "langkawi-family-fun": "langkawi", "umrah-premium-12-days": "makkah",
+  "kinabalu-adventure": "kinabalu", "test-langkawi-package": "sunset", "test-klia-transfer": "city", "test-partner-activity": "beach",
+};
+const DESTINATIONS = [
+  { photo: "bali", en: "Bali", ms: "Bali", summaryEn: "Rice terraces, temples and beach villas.", summaryMs: "Sawah padi, kuil dan vila pantai.", link: "/products/bali-island-escape" },
+  { photo: "kl", en: "Kuala Lumpur", ms: "Kuala Lumpur", summaryEn: "City lights, food and shopping.", summaryMs: "Bandar raya, makanan dan membeli-belah.", link: "/hotels" },
+  { photo: "langkawi", en: "Langkawi", ms: "Langkawi", summaryEn: "Island beaches for the whole family.", summaryMs: "Pantai pulau untuk seluruh keluarga.", link: "/products/langkawi-family-fun" },
+  { photo: "kyoto", en: "Kyoto", ms: "Kyoto", summaryEn: "Temples, gardens and old streets.", summaryMs: "Kuil, taman dan jalan lama.", link: "/products/tokyo-kyoto-discovery" },
+  { photo: "kinabalu", en: "Sabah", ms: "Sabah", summaryEn: "Mount Kinabalu and marine parks.", summaryMs: "Gunung Kinabalu dan taman laut.", link: "/products/kinabalu-adventure" },
+];
+
+async function storePhoto(name: string, entityId: string): Promise<string> {
+  const bytes = readFileSync(path.join(import.meta.dirname, "..", "public", "images", `${name}.jpg`));
+  const storageKey = `${randomUUID()}.jpg`;
+  if (process.env.FILE_STORAGE === "database") await db.insert(storedFiles).values({ storageKey, bytes });
+  else {
+    const dir = path.resolve(process.env.UPLOADS_DIR ?? ".data/uploads");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, storageKey), bytes, { flag: "wx" });
+  }
+  const [row] = await db.insert(files).values({ storageKey, originalName: `${name}.jpg`, mimeType: "image/jpeg", sizeBytes: bytes.length, entityType: "public_image", entityId }).returning({ id: files.id });
+  return row!.id;
+}
+
 // SOS numbers checked against each official page while building the demo site. Staff check them again before launch.
 const CHECKED = new Date().toISOString().slice(0, 10);
 const MY_GOV = ["Malaysian Government portal", "https://www.malaysia.gov.my/en/categories/safety-and-community/public-safety/mers-999-emergency-line"] as const;
@@ -193,6 +222,25 @@ try {
       countryCode: c.code, service, label, number, note, sourceName, sourceUrl, verifiedOn: CHECKED, isPublished: true, sortOrder: i,
     })));
     console.log(`Added SOS numbers: ${c.code}`);
+  }
+  // Photos only for demo products that have none, so a photo chosen by staff is kept.
+  for (const [slug, photo] of Object.entries(PHOTOS)) {
+    const [product] = await db.select({ id: products.id }).from(products).where(and(eq(products.slug, slug), isNull(products.imageFileId)));
+    if (!product) continue;
+    await db.update(products).set({ imageFileId: await storePhoto(photo, product.id) }).where(eq(products.id, product.id));
+    console.log(`Added photo: ${slug}`);
+  }
+  // Homepage destinations, only when there are none yet.
+  const [anyDestination] = await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.kind, "destination")).limit(1);
+  if (!anyDestination) {
+    for (const [position, d] of DESTINATIONS.entries()) {
+      const id = randomUUID();
+      await db.insert(contentItems).values({
+        id, kind: "destination", status: "published", titleEn: d.en, titleMs: d.ms, summaryEn: d.summaryEn, summaryMs: d.summaryMs,
+        linkUrl: d.link, position, imageFileId: await storePhoto(d.photo, id),
+      });
+    }
+    console.log("Added homepage destinations");
   }
 } finally {
   await close();

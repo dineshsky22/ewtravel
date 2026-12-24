@@ -51,9 +51,9 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
   }
 
   return (
-    <div className="rounded-xl bg-white text-slate-900 shadow-xl ring-1 ring-slate-900/5">
+    <div className="rounded-3xl bg-white/95 text-slate-900 shadow-2xl shadow-sky-950/15 ring-1 ring-white/60 backdrop-blur-xl">
       {single ? null : (
-        <div role="tablist" aria-label={t9n("What do you want to book?")} className="flex overflow-x-auto border-b border-slate-200 px-2">
+        <div role="tablist" aria-label={t9n("What do you want to book?")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] border-b border-slate-100 px-3 pt-3 sm:px-5">
           {tabs.map((t, i) => (
             <button
               key={t.key}
@@ -66,7 +66,7 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
               tabIndex={tab === t.key ? 0 : -1}
               onClick={() => setTab(t.key)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className="shrink-0 border-b-2 border-transparent px-4 py-3 text-sm font-medium text-slate-600 hover:text-slate-900 aria-selected:border-sky-700 aria-selected:text-sky-800"
+              className="relative shrink-0 rounded-t-xl px-4 py-3 text-sm font-semibold text-slate-500 transition-colors after:absolute after:inset-x-4 after:bottom-0 after:h-0.5 after:rounded-full after:bg-orange-400 after:opacity-0 hover:text-sky-900 aria-selected:text-sky-900 aria-selected:after:opacity-100"
             >
               {t9n(t.label)}
             </button>
@@ -83,7 +83,7 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
             id={`${id}-panel-${t.key}`}
             aria-labelledby={single ? undefined : `${id}-tab-${t.key}`}
             hidden={tab !== t.key}
-            className="p-4 sm:p-6"
+            className="p-5 sm:p-7"
           >
             <form method="get" action={`/search/${t.key}`} noValidate onSubmit={(e) => onSubmit(e, t.key)} aria-label={`${t9n("Search")}: ${t9n(t.label)}`}>
               {t.key === "flights" ? <FlightFields id={id} v={values} err={err} today={today} t={t9n} locale={locale} /> : null}
@@ -114,7 +114,7 @@ function Field({ id, name, label, error, className = "", children }: {
         name,
         "aria-invalid": error ? true : undefined,
         "aria-describedby": error ? `${fieldId}-error` : undefined,
-        className: "h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600",
+        className: "h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base outline-none transition focus:border-sky-700 focus:bg-white focus:ring-4 focus:ring-sky-700/10 aria-invalid:border-red-600",
       })}
       {error ? <p id={`${fieldId}-error`} className="text-sm text-red-700">{error}</p> : null}
     </div>
@@ -136,7 +136,7 @@ function Count({ id, name, label, min, max, value, error }: { id: string; name: 
 
 function SearchButton({ children }: { children: React.ReactNode }) {
   return (
-    <button type="submit" className="h-11 rounded-md bg-orange-600 sm:mt-5 px-6 font-semibold text-white hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600">
+    <button type="submit" className="h-12 rounded-xl bg-gradient-to-r from-sky-900 to-sky-700 px-7 font-semibold text-white shadow-lg shadow-sky-900/25 transition hover:from-sky-800 hover:to-sky-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700 sm:mt-5">
       {children}
     </button>
   );
@@ -186,7 +186,7 @@ function FlightFields({ id, v, err, today, t }: FieldsProps) {
             );
           })}
           {legs < MAX_LEGS ? (
-            <button type="button" onClick={() => setLegs(legs + 1)} className="self-start rounded-md border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
+            <button type="button" onClick={() => setLegs(legs + 1)} className="self-start rounded-full border border-sky-700/40 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
               + {t("Add another flight")}
             </button>
           ) : null}
@@ -226,7 +226,7 @@ function HotelFields({ id, v, err, today, t }: FieldsProps) {
   const [checkin, setCheckin] = useState(v.checkin ?? "");
   const [rooms, setRooms] = useState<RoomRequest[]>(() => (v.rooms ? hotelRooms(v) : [{ adults: 2, children: 0, ages: [] }]));
   const setRoom = (i: number, patch: Partial<RoomRequest>) => setRooms(rooms.map((r, k) => (k === i ? { ...r, ...patch } : r)));
-  const select = "h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-base outline-none focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20 aria-invalid:border-red-600";
+  const select = "h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-base outline-none transition focus:border-sky-700 focus:bg-white focus:ring-4 focus:ring-sky-700/10 aria-invalid:border-red-600";
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
@@ -287,7 +287,7 @@ function HotelFields({ id, v, err, today, t }: FieldsProps) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         {rooms.length < MAX_ROOMS ? (
           <button type="button" onClick={() => setRooms([...rooms, { adults: 2, children: 0, ages: [] }])}
-            className="rounded-md border border-sky-700 px-3 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
+            className="rounded-full border border-sky-700/40 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-50">
             + {t("Add a room")}
           </button>
         ) : <span />}

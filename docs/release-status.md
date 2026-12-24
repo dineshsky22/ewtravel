@@ -39,4 +39,4 @@ coming-soon screen in the app.
 | SOS numbers | Staff check of the sample numbers, Malaysian embassy details, EW Travel support phone and WhatsApp |
 | Full AI trip planner | Anthropic API key; until then the built-in planner answers |
 | App in the App Store and Google Play | Apple Developer and Google Play accounts, app name, icon and bundle ID |
-| Real content | Logo, photos, packages, prices and texts from EW Travel |
+| Real content | Logo, photos, packages, prices and texts from EW Travel. The demo site uses free Unsplash photos until then |

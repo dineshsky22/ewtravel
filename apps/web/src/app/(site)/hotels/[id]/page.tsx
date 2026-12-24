@@ -27,7 +27,7 @@ export default async function HotelPage({ params, searchParams }: { params: Prom
   if (!result) notFound();
   const h = result.hotel;
   return (
-    <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
+    <main id="main" className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6">
       <p><Link href={`/search/hotels?${query}`} className="text-sm text-sky-800 underline">← {t("Back to hotels")}</Link></p>
       <h1 className="mt-3 text-2xl font-semibold">{h.name}</h1>
       <p className="mt-1 text-slate-600"><Stars n={h.stars} /> · {h.address}</p>

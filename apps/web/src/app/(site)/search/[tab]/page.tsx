@@ -32,11 +32,11 @@ export default async function SearchPage({ params, searchParams }: {
   return (
     <main id="main" className="flex-1">
       <section className="bg-sky-900">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
           <SearchPanel today={today} locale={locale} initialTab={tab} initialValues={ok ? values : { ...raw, ...pick(values, raw) }} initialErrors={errors} />
         </div>
       </section>
-      <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
         {ok ? (
           <>
             <h1 className="text-2xl font-semibold">{t(label)}</h1>

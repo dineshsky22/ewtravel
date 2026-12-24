@@ -36,7 +36,7 @@ export default async function ProductPage({ params }: Props) {
   const button = "rounded-md bg-orange-600 px-5 py-3 text-center font-semibold text-white hover:bg-orange-700";
   if (product.type === "package") return <PackageView product={product} locale={locale} image={image} />;
   return (
-    <main id="main" className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+    <main id="main" className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6">
       <div className="grid gap-10 lg:grid-cols-[2fr_1fr]">
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{pick(locale, product.en?.title ?? "", product.ms?.title ?? null)}</h1>
@@ -94,7 +94,7 @@ async function PackageView({ product, locale, image }: { product: Loaded; locale
       <section className="relative isolate overflow-hidden bg-sky-900 text-white">
         {image ? <Image src={image} alt="" fill preload sizes="100vw" className="-z-10 object-cover opacity-45" /> : null}
         <div className="-z-10 absolute inset-0 bg-gradient-to-t from-sky-950/90 via-sky-900/40 to-transparent" />
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-24 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 pb-10 pt-24 sm:px-6">
           <p className="flex flex-wrap gap-2 text-sm">
             {d.category ? <span className="rounded-full bg-orange-600 px-3 py-1 font-medium">{t(categoryLabel(d.category))}</span> : null}
             {d.destination ? <span className="rounded-full bg-white/15 px-3 py-1">{d.destination}</span> : null}
@@ -104,7 +104,7 @@ async function PackageView({ product, locale, image }: { product: Loaded; locale
           <p className="mt-3 max-w-2xl text-lg text-sky-100">{pick(locale, product.en?.summary ?? null, product.ms?.summary ?? null)}</p>
         </div>
       </section>
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[2fr_1fr]">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[2fr_1fr]">
         <div className="flex flex-col gap-10">
           {pick(locale, product.en?.description ?? null, product.ms?.description ?? null) ? <p className="whitespace-pre-line leading-7">{pick(locale, product.en?.description ?? null, product.ms?.description ?? null)}</p> : null}
           {d.itinerary?.length ? (

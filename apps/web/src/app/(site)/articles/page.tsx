@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Travel articles | EW Travel", altern
 export default async function ArticlesPage() {
   const [locale, settings, articles] = await Promise.all([getLocale(), getSettings(), listArticles()]);
   return (
-    <main id="main" className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+    <main id="main" className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight">{textReader(settings, locale)("articlesTitle")}</h1>
       <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {articles.map((a) => (

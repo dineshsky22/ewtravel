@@ -23,7 +23,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
   return (
     <main id="main">
       <section className="bg-gradient-to-br from-red-700 to-red-600">
-        <div className="mx-auto max-w-6xl px-4 py-10 text-white sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-10 text-white sm:px-6">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("SOS emergency numbers")}</h1>
           <p className="mt-3 max-w-2xl text-lg text-red-50">{t("If you or someone with you is in danger, call the local emergency number now.")}</p>
           {countries.length > 1 ? (
@@ -40,7 +40,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
         </div>
       </section>
 
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_20rem]">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_20rem]">
         {chosen ? (
           <div className="flex flex-col gap-8">
             <section aria-labelledby="numbers">

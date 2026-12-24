@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Metadata } from "next";
 import { EnquiryForm } from "@/components/corporate/enquiry-form";
 import { getCurrentUser } from "@/lib/auth/current";
@@ -31,17 +32,20 @@ export default async function CorporatePage() {
   const defaults = user?.kind === "customer" ? { contactName: user.fullName, email: user.email, phone: user.phone ?? undefined } : {};
   return (
     <main id="main">
-      <section className="bg-gradient-to-br from-sky-900 to-sky-700">
-        <div className="mx-auto max-w-6xl px-4 py-14 text-white sm:px-6">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("Corporate and government travel")}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-sky-100">
+      <section className="relative isolate overflow-hidden bg-sky-950">
+        <Image src="/images/city.jpg" alt="" fill preload sizes="100vw" className="-z-10 object-cover" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-sky-950/95 via-sky-950/70 to-sky-950/30" />
+        <div className="mx-auto max-w-7xl px-4 py-20 text-white sm:px-6 sm:py-28">
+          <p className="flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-orange-300"><span aria-hidden="true" className="h-px w-10 bg-orange-300" />EW Travel</p>
+          <h1 className="mt-4 max-w-3xl text-4xl font-semibold sm:text-5xl">{t("Corporate and government travel")}</h1>
+          <p className="mt-4 max-w-2xl text-lg text-white/80">
             {t("One travel partner for your organisation's trips, groups and events, with clear quotations and one team to call.")}
           </p>
-          <a href="#request" className="mt-6 inline-block rounded-md bg-orange-600 px-5 py-3 font-semibold text-white hover:bg-orange-700">{t("Request a quotation")}</a>
+          <a href="#request" className="mt-8 inline-block rounded-full bg-orange-300 px-7 py-3.5 font-semibold text-sky-950 shadow-lg shadow-black/20 transition hover:bg-orange-200">{t("Request a quotation")}</a>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6" aria-labelledby="services">
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6" aria-labelledby="services">
         <h2 id="services" className="text-2xl font-semibold">{t("What we arrange")}</h2>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {SERVICES.map(([title, text]) => (
@@ -54,7 +58,7 @@ export default async function CorporatePage() {
       </section>
 
       <section className="bg-slate-50" aria-labelledby="how">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
           <h2 id="how" className="text-2xl font-semibold">{t("How it works")}</h2>
           <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([title, text], i) => (

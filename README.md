@@ -108,7 +108,7 @@ Staff add packages under Products with type Package: category, destination, days
 what is and is not included, price types per person (for example "Adult, twin sharing | 2490.00") and optional
 departure dates. The "how customers book" setting gives Book now (with the deposit and balance date set on the
 product), Request a quote or Enquire; quotes and enquiries arrive with the corporate requests under Quotation requests.
-`npm run db:demo` adds five sample packages.
+`npm run db:demo` adds five sample packages, photos for the demo products and homepage destinations. The photos are in apps/web/public/images (Unsplash License, listed in CREDITS.md there) and are replaced with EW Travel's own photos before launch.
 
 ## SOS numbers
 
