@@ -144,7 +144,7 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 - `content_items` holds banners, offers, destinations, reasons, testimonials and articles, one row each, in English and Bahasa Malaysia. One table replaced the five planned ones because the fields are the same.
 - `site_settings` holds homepage texts, section order, social links, SEO and the analytics ID. Defaults are in `src/lib/content`.
 - Publish and expiry times are Malaysia time in the admin and take effect without a release.
-- Uploaded images are in `UPLOADS_DIR`. On a server this must be a disk that survives a new release and is backed up.
+- Uploaded images are in `UPLOADS_DIR`. On a server this must be a disk that survives a new release and is backed up. On a host without such a disk (the Vercel demo site), `FILE_STORAGE=database` keeps the bytes in `stored_files` instead.
 - Analytics loads only after the visitor allows it, and never on pages whose address carries a token.
 
 ## Tables added with later tasks
