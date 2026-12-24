@@ -12,7 +12,7 @@ import { getCustomerBooking, hasVoucher, type Snapshot } from "@/lib/bookings/se
 import { hasETicket, isFlightSnapshot } from "@/lib/flights/booking";
 import { formatMoney } from "@/lib/money";
 import { listBookingPayments, paymentOptions, syncPayment } from "@/lib/payments/service";
-import { getStripe } from "@/lib/payments/stripe";
+import { demoPayments, getStripe } from "@/lib/payments/stripe";
 import { isUuid } from "@/lib/validate";
 import { CancelHotelForm } from "./cancel-hotel";
 import { CaseForm } from "./case-form";
@@ -53,7 +53,7 @@ export default async function MyBookingPage({ params, searchParams }: {
   }
   const history = back ? await listBookingPayments(booking.id) : payments;
   const options = await paymentOptions(booking);
-  const online = getStripe() !== null;
+  const online = getStripe() !== null || demoPayments();
   const isNew = query.new && (booking.status === "pending" || (booking.payAtProperty && booking.status === "confirmed"));
   const freeUntil = canCancelFree(booking);
   return (

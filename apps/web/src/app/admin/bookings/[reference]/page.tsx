@@ -119,7 +119,7 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
                   </div>
                 ))}
                 {canRefund && p.state === "succeeded" ? (
-                  <RefundForm paymentId={p.id} max={(Math.max(0, held) / 100).toFixed(2)} maxLabel={formatMoney(Math.max(0, held), p.currency)} canStripe={p.gateway === "stripe" && Boolean(p.gatewayReference)} />
+                  <RefundForm paymentId={p.id} max={(Math.max(0, held) / 100).toFixed(2)} maxLabel={formatMoney(Math.max(0, held), p.currency)} canStripe={(p.gateway === "stripe" || p.gateway === "demo") && Boolean(p.gatewayReference)} />
                 ) : null}
               </div>
             );

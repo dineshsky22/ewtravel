@@ -19,7 +19,7 @@ import type { AuthUser } from "@/lib/auth/service";
 import { PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
 import { sendMail, siteUrl, type Mail } from "@/lib/mailer";
 import { formatMoney } from "@/lib/money";
-import { allowedMethods, getStripe, MIN_PAYMENT, PAGE_MINUTES, REUSE_MINUTES } from "./stripe";
+import { allowedMethods, demoPayments, getStripe, MIN_PAYMENT, PAGE_MINUTES, REUSE_MINUTES } from "./stripe";
 
 type Payment = typeof payments.$inferSelect;
 type Booking = typeof bookings.$inferSelect;
@@ -110,7 +110,8 @@ export async function recomputePaymentStatus(bookingId: string, actorId: string 
  */
 export async function startPayment(user: AuthUser, reference: string, choice: "deposit" | "full", locale: "en" | "ms"): Promise<Result<{ url: string }>> {
   const stripe = getStripe();
-  if (!stripe) return { ok: false, error: "Online payment is not switched on yet. Contact us to pay." };
+  const demo = !stripe && demoPayments();
+  if (!stripe && !demo) return { ok: false, error: "Online payment is not switched on yet. Contact us to pay." };
   const db = getDb();
 
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -134,7 +135,7 @@ export async function startPayment(user: AuthUser, reference: string, choice: "d
       const sameRequest = fresh.purpose === purpose && fresh.amount === amount;
       const longEnough = fresh.expiresAt && fresh.expiresAt.getTime() - Date.now() > 5 * 60_000;
       if (sameRequest && fresh.checkoutUrl && longEnough) return { ok: true, url: fresh.checkoutUrl };
-      if (sameRequest && !fresh.checkoutSessionId && Date.now() - fresh.createdAt.getTime() < REUSE_MINUTES * 60_000) {
+      if (stripe && sameRequest && !fresh.checkoutSessionId && Date.now() - fresh.createdAt.getTime() < REUSE_MINUTES * 60_000) {
         return openPage(stripe, fresh, booking, locale);
       }
       await closePayment(fresh, "Replaced by a new payment page.");
@@ -142,13 +143,41 @@ export async function startPayment(user: AuthUser, reference: string, choice: "d
     }
 
     const [row] = await db.insert(payments).values({
-      bookingId: booking.id, purpose, amount, currency: booking.currency, gateway: "stripe", idempotencyKey: `pay-${randomUUID()}`,
+      bookingId: booking.id, purpose, amount, currency: booking.currency, gateway: stripe ? "stripe" : "demo", idempotencyKey: `pay-${randomUUID()}`,
     }).onConflictDoNothing().returning();
     if (!row) continue; // A second click made one at the same moment: use that one.
     await audit({ actorId: user.id, action: "payment.started", entityType: "booking", entityId: booking.id, after: { payment: row.id, purpose, amount } });
-    return openPage(stripe, row, booking, locale);
+    return stripe ? openPage(stripe, row, booking, locale) : openDemoPage(row);
   }
   return { ok: false, error: "Please try again." };
+}
+
+// ---------- Demo gateway (no money moves) ----------
+
+async function openDemoPage(row: Payment): Promise<Result<{ url: string }>> {
+  const url = `${siteUrl()}/pay/demo/${row.id}`;
+  await getDb().update(payments).set({ checkoutSessionId: `demo_${row.id}`, checkoutUrl: url, expiresAt: new Date(row.createdAt.getTime() + PAGE_MINUTES * 60_000) })
+    .where(eq(payments.id, row.id));
+  return { ok: true, url };
+}
+
+/** The open demo payment of the customer's own booking, for the demo payment page. */
+export async function getDemoPayment(user: AuthUser, paymentId: string) {
+  const [row] = await getDb().select({ payment: payments, booking: bookings }).from(payments).innerJoin(bookings, eq(bookings.id, payments.bookingId))
+    .where(and(eq(payments.id, paymentId), eq(payments.gateway, "demo"), eq(bookings.customerId, user.id)));
+  return row ?? null;
+}
+
+/** "Pays" a demo payment: recorded exactly like a card payment confirmed by Stripe. */
+export async function completeDemoPayment(user: AuthUser, paymentId: string): Promise<Result<{ reference: string }>> {
+  const found = await getDemoPayment(user, paymentId);
+  if (!found) return { ok: false, error: "Payment not found." };
+  const { payment: row, booking } = found;
+  if (row.expiresAt && row.expiresAt < new Date()) return { ok: false, error: "This payment page has expired. Start the payment again." };
+  const [changed] = await getDb().update(payments).set({ state: "succeeded", method: "card", gatewayReference: `demo_pi_${row.id}`, paidAt: new Date() })
+    .where(and(eq(payments.id, row.id), eq(payments.state, "created"))).returning();
+  if (changed) await afterPaymentChange(changed, row.amount);
+  return { ok: true, reference: booking.reference };
 }
 
 async function openPage(stripe: Stripe, row: Payment, booking: Booking, locale: "en" | "ms"): Promise<Result<{ url: string }>> {
@@ -186,6 +215,12 @@ async function openPage(stripe: Stripe, row: Payment, booking: Booking, locale: 
 
 /** Ends an unfinished payment so a new one can start. If it turns out to be paid, it is recorded as paid instead. */
 async function closePayment(row: Payment, reason: string) {
+  if (row.gateway === "demo") {
+    const [closed] = await getDb().update(payments).set({ state: "expired", failureReason: reason })
+      .where(and(eq(payments.id, row.id), eq(payments.state, "created"))).returning();
+    if (closed) await audit({ actorId: null, action: "payment.expired", entityType: "booking", entityId: row.bookingId, after: { payment: row.id, reason } });
+    return;
+  }
   if (row.checkoutSessionId) {
     // The page is closed at Stripe first. Stripe refuses if it was just paid; syncPayment then records the payment.
     // If Stripe does not answer, the payment stays open and is closed on the next try.
@@ -392,7 +427,7 @@ export async function refundPayment(actor: AuthUser, input: RefundInput, ip: str
   const saved = await db.transaction(async (tx) => {
     const [payment] = await tx.select().from(payments).where(eq(payments.id, input.paymentId)).for("update");
     if (payment?.state !== "succeeded") return { error: "Only a successful payment can be refunded." };
-    if (input.method === "gateway" && (payment.gateway !== "stripe" || !payment.gatewayReference)) return { error: "This payment was not made through Stripe." };
+    if (input.method === "gateway" && (!["stripe", "demo"].includes(payment.gateway) || !payment.gatewayReference)) return { error: "This payment was not made through Stripe." };
     const left = await refundable(payment, tx);
     if (input.amount <= 0 || input.amount > left) return { error: `You can refund at most ${formatMoney(Math.max(0, left), payment.currency)} of this payment.` };
     const bank = input.method === "bank_transfer";
@@ -416,6 +451,12 @@ export async function refundPayment(actor: AuthUser, input: RefundInput, ip: str
 }
 
 async function sendRefund(refund: Refund, payment: Payment): Promise<Result<{ note?: string }>> {
+  if (payment.gateway === "demo") {
+    const [done] = await getDb().update(refunds).set({ state: "succeeded", gatewayReference: `demo_re_${refund.id}`, processedAt: new Date() })
+      .where(and(eq(refunds.id, refund.id), inArray(refunds.state, REFUND_FROM))).returning();
+    if (done) await afterRefundChange(done);
+    return { ok: true, note: "Demo payment: refunded straight away, no money moved." };
+  }
   const stripe = getStripe();
   if (!stripe) return { ok: true, note: "Stripe is not set up here, so the refund waits as Processing." };
   try {

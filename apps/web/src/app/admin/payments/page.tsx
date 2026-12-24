@@ -4,7 +4,7 @@ import { requireStaff } from "@/lib/auth/current";
 import { dateTimeMY, PAYMENT_METHOD, PAYMENT_PURPOSE, PAYMENT_STATE } from "@/lib/bookings/labels";
 import { formatMoney } from "@/lib/money";
 import { listPayments } from "@/lib/payments/service";
-import { getStripe } from "@/lib/payments/stripe";
+import { demoPayments, getStripe } from "@/lib/payments/stripe";
 import { text } from "@/lib/validate";
 
 export default async function PaymentsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -17,7 +17,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Payments</h1>
-      {getStripe() ? null : <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Stripe is not set up on this server, so customers cannot pay online.</p>}
+      {getStripe() ? null : <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{demoPayments() ? "Demo payments are on: customers pay on a test page and no money moves." : "Stripe is not set up on this server, so customers cannot pay online."}</p>}
       <form className="flex flex-wrap gap-2">
         <select name="state" defaultValue={state} aria-label="State" className="rounded-md border border-slate-300 bg-white px-3 py-2">
           <option value="">Any state</option>

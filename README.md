@@ -41,7 +41,9 @@ Health check: `/api/v1/health`
 ## Payments (Stripe)
 
 Customers pay on Stripe's own page (Checkout), so card details never reach this server. Without Stripe keys the
-site works and shows "Online payment is not available yet".
+site works and shows "Online payment is not available yet". For the demo website, `DEMO_PAYMENTS=true` (with no Stripe
+key) sends customers to a test payment page on this site instead: no money moves, and payments and refunds are recorded
+as if Stripe had confirmed them.
 
 1. In the Stripe dashboard, in test mode, copy the secret key (`sk_test_...`) into `STRIPE_SECRET_KEY`.
    A live key is refused unless `ALLOW_LIVE_PAYMENTS=true`.

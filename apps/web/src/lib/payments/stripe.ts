@@ -30,6 +30,12 @@ export function getStripe(): Stripe | null {
   return client;
 }
 
+/**
+ * The demo gateway: when DEMO_PAYMENTS=true and Stripe is not set up, customers "pay" on a page of this site
+ * and no money moves. For the demo website only.
+ */
+export const demoPayments = () => process.env.DEMO_PAYMENTS === "true" && !process.env.STRIPE_SECRET_KEY;
+
 export function webhookSecret(): string | null {
   return process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
 }
