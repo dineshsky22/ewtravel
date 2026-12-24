@@ -100,6 +100,14 @@ straight away. The voucher PDF carries the hotel's confirmation number. While fr
 cancels on their booking page and finance refunds any payment from the admin. With test hotels, a lead guest with the
 surname `Fail` is refused by the hotel.
 
+## Holiday packages
+
+Staff add packages under Products with type Package: category, destination, days and nights, a day-by-day itinerary,
+what is and is not included, price types per person (for example "Adult, twin sharing | 2490.00") and optional
+departure dates. The "how customers book" setting gives Book now (with the deposit and balance date set on the
+product), Request a quote or Enquire; quotes and enquiries arrive with the corporate requests under Quotation requests.
+`npm run db:demo` adds five sample packages.
+
 ## Corporate requests
 
 `/corporate` is the business page with the quotation request form. A request gets a `QR-` reference, an

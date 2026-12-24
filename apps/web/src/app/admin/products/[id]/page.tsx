@@ -6,6 +6,7 @@ import { products, productTranslations, suppliers } from "@/db/schema";
 import { requireStaff } from "@/lib/auth/current";
 import type { ProductDetails } from "@/lib/bookings/service";
 import { isUuid } from "@/lib/validate";
+import { itineraryText, priceTypesText } from "@/lib/packages";
 import { ProductForm } from "./form";
 
 /** /admin/products/new adds a product; /admin/products/<id> edits one. */
@@ -41,6 +42,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           featuredPosition: String(product?.featuredPosition ?? 0), isFeatured: product?.isFeatured ? "on" : "",
           inclusions: d.inclusions?.join("\n") ?? "", cancellationPolicy: d.cancellationPolicy ?? "", unit: d.unit ?? "person",
           depositPercent: d.depositPercent ? String(d.depositPercent) : "", balanceDaysBefore: String(d.balanceDaysBefore ?? 30),
+          category: d.category ?? "", destination: d.destination ?? "", days: d.days ? String(d.days) : "", nights: d.nights !== undefined ? String(d.nights) : "",
+          itinerary: itineraryText(d.itinerary), exclusions: d.exclusions?.join("\n") ?? "", priceTypes: priceTypesText(d.priceTypes), departures: d.departures?.join("\n") ?? "",
         }}
       />
     </div>

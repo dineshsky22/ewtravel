@@ -27,7 +27,11 @@ export default async function BookPage({ params }: { params: Promise<{ slug: str
       <h1 className="mb-6 mt-2 text-2xl font-semibold">Book: {title}</h1>
       <BookingForm
         action={bookOnline}
-        product={{ id: product.id, title, unitAmount: product.priceFrom, currency: product.currency, unit: details.unit }}
+        product={{
+          id: product.id, title, unitAmount: product.priceFrom, currency: product.currency, unit: details.unit,
+          priceTypes: details.priceTypes?.length ? details.priceTypes : undefined, departures: details.departures?.length ? details.departures : undefined,
+          deposit: details.depositPercent ? `${details.depositPercent}%` : null,
+        }}
         submissionKey={randomUUID()}
         minDate={today}
         maxDate={addDays(today, MAX_DAYS_AHEAD)}

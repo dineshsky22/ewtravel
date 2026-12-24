@@ -2,7 +2,7 @@
 import "server-only";
 import { and, count, desc, eq, gt, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { enquiries, files, users } from "@/db/schema";
+import { enquiries, files, products, productTranslations, users } from "@/db/schema";
 import { audit } from "@/lib/audit";
 import { newEnquiryReference } from "@/lib/bookings/reference";
 import { makeT, type Locale } from "@/lib/i18n";
@@ -164,6 +164,77 @@ async function sendAcknowledgement(input: EnquiryInput, reference: string, fileN
   }
 }
 
+// ---------- Package quotes and enquiries ----------
+
+/** Reads the short form on a package page. Error messages are English keys. */
+export function readPackageEnquiry(form: FormData) {
+  const errors: FieldErrors = {};
+  const contactName = checkName(form.get("contactName"), errors, "contactName");
+  const email = checkEmail(form.get("email"), errors);
+  const phone = checkPhone(form.get("phone"), errors) ?? "";
+  if (!phone && !errors.phone) errors.phone = "Enter a phone number so we can reach you.";
+  const departOn = readDate(form.get("departOn"), errors, "departOn");
+  const travellersText = text(form.get("travellers"));
+  const travellers = Number(travellersText);
+  if (!/^\d{1,4}$/.test(travellersText) || travellers < 1) errors.travellers = "Enter the number of travellers, from 1 to 9999.";
+  const details = text(form.get("details")).slice(0, 5000);
+  if (form.get("consent") !== "on") errors.consent = "Please agree so we can use these details to prepare your quotation.";
+  const productId = text(form.get("productId"));
+  const key = text(form.get("submissionKey"));
+  return {
+    errors,
+    values: { contactName, email, phone, departOn: departOn ?? "", travellers: travellersText, details },
+    input: { productId, contactName, email, phone, departOn, travellers, details, submissionKey: isUuid(key) ? key : crypto.randomUUID() },
+  };
+}
+
+export async function createPackageEnquiry(
+  input: ReturnType<typeof readPackageEnquiry>["input"], locale: Locale, userId: string | null, info: RequestInfo,
+): Promise<CreateResult> {
+  const db = getDb();
+  const [already] = await db.select({ reference: enquiries.reference }).from(enquiries).where(eq(enquiries.submissionKey, input.submissionKey));
+  if (already) return { ok: true, reference: already.reference };
+  const [product] = isUuid(input.productId)
+    ? await db.select({ id: products.id, slug: products.slug, title: productTranslations.title }).from(products)
+      .innerJoin(productTranslations, and(eq(productTranslations.productId, products.id), eq(productTranslations.locale, "en")))
+      .where(and(eq(products.id, input.productId), eq(products.status, "published")))
+    : [];
+  if (!product) return { ok: false, error: "This package is no longer available." };
+  if (info.ip) {
+    const [recent] = await db.select({ n: count() }).from(enquiries)
+      .where(and(eq(enquiries.ip, info.ip), gt(enquiries.createdAt, new Date(Date.now() - 60 * 60 * 1000))));
+    if ((recent?.n ?? 0) >= HOURLY_LIMIT) return { ok: false, error: "We have received several requests from you in the last hour. Please wait a while, or call us." };
+  }
+  let saved: { id: string; reference: string } | undefined;
+  for (let i = 0; i < 5 && !saved; i++) {
+    [saved] = await db.insert(enquiries).values({
+      reference: newEnquiryReference(), kind: "package", productId: product.id, contactName: input.contactName, email: input.email, phone: input.phone,
+      destination: product.title, departOn: input.departOn, travellers: input.travellers, details: input.details || "(no message)",
+      locale, userId, submissionKey: input.submissionKey, ip: info.ip,
+    }).onConflictDoNothing().returning({ id: enquiries.id, reference: enquiries.reference });
+    if (!saved) {
+      const [same] = await db.select({ reference: enquiries.reference }).from(enquiries).where(eq(enquiries.submissionKey, input.submissionKey));
+      if (same) return { ok: true, reference: same.reference };
+    }
+  }
+  if (!saved) throw new Error("Could not create a unique reference.");
+  await audit({ actorId: userId, action: "enquiry.create", entityType: "enquiry", entityId: saved.id, after: { reference: saved.reference, product: product.id }, ip: info.ip });
+  const t = makeT(locale);
+  await mail({
+    to: input.email,
+    subject: t("We received your quotation request {reference}", { reference: saved.reference }),
+    text: [
+      t("Dear {name},", { name: input.contactName }), "",
+      t("Thank you for your quotation request. Your reference is {reference}.", { reference: saved.reference }),
+      t("Our team will send you a quotation for {package}. Please quote the reference when you reply or call.", { package: product.title }), "",
+      `${siteUrl()}/products/${product.slug}`, "EW Travel",
+    ].join("\n"),
+  });
+  const team = process.env.CORPORATE_EMAIL?.trim();
+  if (team) await mail({ to: team, subject: `New package request ${saved.reference}: ${product.title}`, text: `${input.contactName} (${input.email}, ${input.phone}).\n\n${siteUrl()}/admin/enquiries/${saved.reference}` });
+  return { ok: true, reference: saved.reference };
+}
+
 // ---------- Staff ----------
 
 export async function listEnquiries(status: EnquiryStatus | "open" | "all") {
@@ -174,7 +245,7 @@ export async function listEnquiries(status: EnquiryStatus | "open" | "all") {
   const docs = db.select({ entityId: files.entityId, n: count().as("n") }).from(files)
     .where(eq(files.entityType, ENQUIRY_DOCUMENT)).groupBy(files.entityId).as("docs");
   return db.select({
-    reference: enquiries.reference, status: enquiries.status, organisationName: enquiries.organisationName,
+    reference: enquiries.reference, status: enquiries.status, kind: enquiries.kind, organisationName: enquiries.organisationName,
     contactName: enquiries.contactName, travelType: enquiries.travelType, destination: enquiries.destination,
     travellers: enquiries.travellers, createdAt: enquiries.createdAt, files: docs.n,
   }).from(enquiries).leftJoin(docs, eq(docs.entityId, enquiries.id)).where(where).orderBy(desc(enquiries.createdAt)).limit(200);
@@ -182,12 +253,12 @@ export async function listEnquiries(status: EnquiryStatus | "open" | "all") {
 
 export async function getEnquiry(reference: string) {
   const db = getDb();
-  const [row] = await db.select({ enquiry: enquiries, handledBy: users.fullName }).from(enquiries)
-    .leftJoin(users, eq(users.id, enquiries.handledById)).where(eq(enquiries.reference, reference));
+  const [row] = await db.select({ enquiry: enquiries, handledBy: users.fullName, productSlug: products.slug }).from(enquiries)
+    .leftJoin(users, eq(users.id, enquiries.handledById)).leftJoin(products, eq(products.id, enquiries.productId)).where(eq(enquiries.reference, reference));
   if (!row) return null;
   const documents = await db.select({ id: files.id, originalName: files.originalName, sizeBytes: files.sizeBytes, mimeType: files.mimeType })
     .from(files).where(and(eq(files.entityType, ENQUIRY_DOCUMENT), eq(files.entityId, row.enquiry.id))).orderBy(files.createdAt);
-  return { ...row.enquiry, handledBy: row.handledBy, documents };
+  return { ...row.enquiry, handledBy: row.handledBy, productSlug: row.productSlug, documents };
 }
 
 export async function getEnquiryDocument(id: string) {

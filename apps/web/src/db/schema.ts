@@ -387,23 +387,27 @@ export const files = pgTable("files", {
 export const organisationType = pgEnum("organisation_type", ["company", "government", "ngo", "education", "other"]);
 export const corporateTravelType = pgEnum("corporate_travel_type", ["domestic", "international", "group", "event", "custom"]);
 export const enquiryStatus = pgEnum("enquiry_status", ["new", "in_progress", "quoted", "closed"]);
+export const enquiryKind = pgEnum("enquiry_kind", ["corporate", "package"]);
 
 /**
- * Quotation requests from the business page. The organisation is kept as typed here;
- * organisation accounts with their own users come with the corporate accounts task.
+ * Quotation requests: from the business page (corporate) and from holiday package pages (package).
+ * The organisation is kept as typed here; organisation accounts come with the corporate accounts task.
  * Documents are rows in `files` with entity_type 'enquiry_document'.
  */
 export const enquiries = pgTable("enquiries", {
   id: id(),
   reference: text().notNull().unique(),
   status: enquiryStatus().notNull().default("new"),
-  organisationName: text().notNull(),
-  organisationType: organisationType().notNull(),
+  kind: enquiryKind().notNull().default("corporate"),
+  /** The package asked about, for package enquiries. */
+  productId: uuid().references(() => products.id),
+  organisationName: text(),
+  organisationType: organisationType(),
   contactName: text().notNull(),
   jobTitle: text(),
   email: text().notNull(),
   phone: text().notNull(),
-  travelType: corporateTravelType().notNull(),
+  travelType: corporateTravelType(),
   destination: text().notNull(),
   departOn: date(),
   returnOn: date(),
@@ -423,6 +427,8 @@ export const enquiries = pgTable("enquiries", {
   index().on(t.status, t.createdAt),
   index().on(t.ip, t.createdAt),
   check("enquiries_travellers_check", sql`${t.travellers} between 1 and 9999`),
+  check("enquiries_corporate_check", sql`${t.kind} <> 'corporate' or (${t.organisationName} is not null and ${t.organisationType} is not null and ${t.travelType} is not null)`),
+  check("enquiries_package_check", sql`${t.kind} <> 'package' or ${t.productId} is not null`),
   check("enquiries_dates_check", sql`${t.departOn} is null or ${t.returnOn} is null or ${t.returnOn} >= ${t.departOn}`),
 ]);
 

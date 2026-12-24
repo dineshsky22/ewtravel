@@ -133,6 +133,7 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 - **Flights** have no product: the fare the customer chose is the item's snapshot, and `fulfilBooking()` orders it from the flight supplier (`src/lib/flights`). The item is `issued` only when every traveller has a `travellers.ticket_number`; staff cannot set it by hand. Flights get an e-ticket PDF instead of a voucher.
 - **Corporate quotation requests** are `enquiries`, with a `QR-` reference. Their documents are `files` rows with `entity_type` `enquiry_document`, checked by their bytes (PDF, JPG, PNG, .docx, .xlsx) and downloaded only by staff with `enquiries.manage`. One address can send 5 requests an hour.
 - **Hotels** have no product either: the rooms, prices, payment choice and supplier commission are the item's snapshot, and `fulfilBooking()` books them with the hotel supplier. `bookings.pay_at_property` marks bookings paid at the hotel, which take no online payment.
+- **Holiday packages** are `products` of type `package`. Their category, itinerary, exclusions, price types and departure dates are in `products.details` (see `src/lib/packages.ts`), and `price_from` is the lowest price type. A booking keeps the chosen price types in the item snapshot. Package quotes and enquiries are `enquiries` with `kind` `package` and a `product_id`.
 - **Promotions** are counted in the same transaction as the booking, so a use limit holds when two people book at once. `bookings.discount_amount` is already taken off `total_amount`.
 - The voucher uses the PDF's built-in Latin fonts. Names in other scripts print as `?`, so the form asks for the name on the passport or IC.
 
@@ -149,7 +150,6 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 | Task | Planned tables |
 | --- | --- |
 | SOS numbers | `countries`, `emergency_contacts` (official source and verified date required before publishing), `embassies` |
-| Holiday packages | `package_departures`, `package_days`, `package_prices` |
 | Hotels (staff-managed) | `hotel_rooms`, `hotel_rates` |
 | Corporate accounts and approvals | `organisations`, `organisation_members`, `travel_requests`, `approval_steps`, `approvals` |
 | Quotations | `quotations`, `quotation_versions`, `quotation_lines` (old versions are never overwritten) |

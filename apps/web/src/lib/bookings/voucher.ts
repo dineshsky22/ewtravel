@@ -39,7 +39,8 @@ export async function voucherPdf(booking: BookingDetail): Promise<Uint8Array> {
     const s = item.snapshot as Snapshot;
     heading(item.title);
     row("Date", dateMY(item.startsAt));
-    row("Quantity", String(item.quantity));
+    if (s.lines) s.lines.forEach((l) => row(l.label, `${l.quantity} × ${formatMoney(l.amount, booking.currency)}`));
+    else row("Quantity", String(item.quantity));
     row("Status", FULFILMENT_STATUS[item.fulfilmentStatus]);
     if (item.supplierReference) row("Supplier reference", item.supplierReference);
     if (s.inclusions.length) row("Includes", s.inclusions.join("; "));

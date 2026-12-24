@@ -12,6 +12,7 @@ import type { RequestInfo } from "@/lib/request-info";
 import { connectionFor } from "@/lib/suppliers";
 import { BOOKING_STATUS, CASE_KIND, dateMY, NEXT_STATUS, type BookingStatus } from "./labels";
 import { newBookingReference, newCaseNumber } from "./reference";
+import type { PackageDetails } from "@/lib/packages";
 
 /** What was sold, kept as it was on the day of booking. */
 export type Snapshot = {
@@ -21,8 +22,10 @@ export type Snapshot = {
   startsOn: string;
   inclusions: string[];
   cancellationPolicy: string;
+  /** Packages with price types: how many of each, at the price on the day. */
+  lines?: { key: string; label: string; amount: number; quantity: number }[];
 };
-export type ProductDetails = {
+export type ProductDetails = PackageDetails & {
   unit?: string;
   inclusions?: string[];
   cancellationPolicy?: string;
@@ -79,13 +82,15 @@ export type BookingInput = {
   contactPhone: string | null;
   travellers: string[];
   note: string | null;
+  /** For products with price types (packages): how many of each. Replaces `quantity`. */
+  lines?: { key: string; quantity: number }[];
   /** The total the person saw. If the price is different now, they see the new one before anything is saved. */
   expectedTotal: number;
   submissionKey: string;
 };
 export type CreateResult =
   | { ok: true; reference: string }
-  | { ok: false; error: "unavailable" | "sold_out" | "not_bookable" }
+  | { ok: false; error: "unavailable" | "sold_out" | "not_bookable" | "date" }
   | { ok: false; error: "price_changed"; total: number };
 
 export async function createBooking(input: BookingInput, actor: AuthUser, by: "customer" | "staff", info: RequestInfo): Promise<CreateResult> {
@@ -112,19 +117,30 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
   // Quote and enquiry products need a person first, so only staff can book them.
   if (by === "customer" && product.bookingMode !== "book_now") return { ok: false, error: "not_bookable" };
 
-  const price = await connectionFor(supplier).checkPrice({ product, supplier, quantity: input.quantity, startsOn: input.startsOn });
+  const details = product.details as ProductDetails;
+  if (details.departures?.length && !details.departures.includes(input.startsOn)) return { ok: false, error: "date" };
+  // Price types (packages): the total is the sum of each type, at today's price.
+  const types = details.priceTypes ?? [];
+  let lines: Snapshot["lines"];
+  if (types.length) {
+    const chosen = (input.lines ?? []).filter((l) => l.quantity > 0);
+    if (!chosen.length || chosen.some((l) => !types.some((t) => t.key === l.key))) return { ok: false, error: "unavailable" };
+    lines = chosen.map((l) => { const t = types.find((x) => x.key === l.key)!; return { key: t.key, label: t.label, amount: t.amount, quantity: l.quantity }; });
+  }
+  const quantity = lines ? lines.reduce((s, l) => s + l.quantity, 0) : input.quantity;
+  const price = await connectionFor(supplier).checkPrice({ product, supplier, quantity, startsOn: input.startsOn });
   if (!price.ok) return { ok: false, error: price.reason };
-  const total = price.unitAmount * input.quantity;
+  const total = lines ? lines.reduce((s, l) => s + l.amount * l.quantity, 0) : price.unitAmount * quantity;
   if (total !== input.expectedTotal) return { ok: false, error: "price_changed", total };
 
   // A staff booking joins the customer's account only if that email is confirmed. Otherwise anyone who signed up
   // with someone else's email would see their trip. linkBookingsByEmail() joins them once the email is confirmed.
   const customerId = by === "customer" ? actor.id : await confirmedCustomerId(input.contactEmail);
-  const details = product.details as ProductDetails;
   const snapshot: Snapshot = {
     title,
-    unitAmount: price.unitAmount,
+    unitAmount: lines ? Math.round(total / quantity) : price.unitAmount,
     unit: details.unit,
+    ...(lines ? { lines } : {}),
     startsOn: input.startsOn,
     inclusions: details.inclusions ?? [],
     cancellationPolicy: details.cancellationPolicy ?? "",
@@ -160,7 +176,7 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
       supplierId: product.supplierId,
       title,
       startsAt: startOfDayMY(input.startsOn),
-      quantity: input.quantity,
+      quantity,
       amount: total,
       snapshot,
     });
@@ -187,7 +203,7 @@ export async function createBooking(input: BookingInput, actor: AuthUser, by: "c
       `Reference: ${saved.reference}`,
       title,
       `Date: ${dateMY(startOfDayMY(input.startsOn))}`,
-      `Quantity: ${input.quantity}`,
+      ...(lines ? lines.map((l) => `${l.label}: ${l.quantity} × ${formatMoney(l.amount, product.currency)}`) : [`Quantity: ${quantity}`]),
       `Total: ${formatMoney(total, product.currency)}`,
       ...(deposit.depositAmount ? [`You can pay a deposit of ${formatMoney(deposit.depositAmount, product.currency)} now and the balance by ${deposit.balanceDueOn}.`] : []),
       "",

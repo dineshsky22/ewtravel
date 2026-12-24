@@ -14,6 +14,7 @@ import { parseMoney } from "@/lib/money";
 import { requestInfo } from "@/lib/request-info";
 import { savePublicImage } from "@/lib/storage";
 import { hasErrors, isUuid, text, type FieldErrors } from "@/lib/validate";
+import { isCategory, lines, parseDepartures, parseItinerary, parsePriceTypes } from "@/lib/packages";
 
 const TYPES = ["flight", "hotel", "package", "activity", "transport"] as const;
 const MODES = ["book_now", "quote", "enquire"] as const;
@@ -62,7 +63,29 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
   const balanceDaysBefore = Number(daysText);
   if (!Number.isInteger(balanceDaysBefore) || balanceDaysBefore < 1 || balanceDaysBefore > 365) errors.balanceDaysBefore = "Use a number of days from 1 to 365.";
 
+  // Holiday package fields. Price types replace the single price: the lowest becomes the "from" price.
+  const category = text(form.get("category"));
+  if (category && !isCategory(category)) errors.category = "Choose a category from the list.";
+  const destination = get("destination", 120);
+  const tripDaysText = text(form.get("days"));
+  const nightsText = text(form.get("nights"));
+  const days = tripDaysText ? Number(tripDaysText) : undefined;
+  const nights = nightsText ? Number(nightsText) : undefined;
+  if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 60)) errors.days = "Use a number of days from 1 to 60.";
+  if (nights !== undefined && (!Number.isInteger(nights) || nights < 0 || nights > 60)) errors.nights = "Use a number of nights from 0 to 60.";
+  const itineraryRaw = get("itinerary", 20_000);
+  const exclusionsRaw = get("exclusions", 3000);
+  const priceTypesRaw = get("priceTypes", 2000);
+  const departuresRaw = get("departures", 2000);
+  const priceTypes = parsePriceTypes(priceTypesRaw);
+  if (priceTypes.error) errors.priceTypes = priceTypes.error;
+  const departures = parseDepartures(departuresRaw);
+  if (departures.error) errors.departures = departures.error;
+  if (type === "package" && status === "published" && bookingMode === "book_now" && !priceFrom && !priceTypes.types.length && !affiliateUrl) errors.priceTypes ??= "A package that customers can book needs a price.";
+  if (errors.price === "A product that customers can book needs a price." && priceTypes.types.length) delete errors.price;
+
   const values: Record<string, string> = {
+    category, destination, days: tripDaysText, nights: nightsText, itinerary: itineraryRaw, exclusions: exclusionsRaw, priceTypes: priceTypesRaw, departures: departuresRaw,
     titleEn: en.title, titleMs: ms.title, summaryEn: en.summary, summaryMs: ms.summary, descriptionEn: en.description, descriptionMs: ms.description,
     type, bookingMode, status, slug, price: priceText, supplierId: supplierText, affiliateUrl, featuredPosition: text(form.get("featuredPosition")),
     inclusions: inclusionsText, cancellationPolicy, unit, isFeatured: isFeatured ? "on" : "", depositPercent: depositText, balanceDaysBefore: daysText,
@@ -77,9 +100,14 @@ export async function saveProduct(_prev: FormState, form: FormData): Promise<For
     unit: unit || undefined, affiliateUrl: affiliateUrl || undefined, cancellationPolicy: cancellationPolicy || undefined,
     inclusions: inclusionsText.split(/\r?\n/).map((x) => x.trim()).filter(Boolean),
     depositPercent, balanceDaysBefore,
+    ...(type === "package" ? {
+      category: isCategory(category) ? category : undefined, destination: destination || undefined, days, nights,
+      itinerary: parseItinerary(itineraryRaw), exclusions: lines(exclusionsRaw), priceTypes: priceTypes.types, departures: departures.dates,
+    } : {}),
   };
+  const lowest = priceTypes.types.length ? Math.min(...priceTypes.types.map((t) => t.amount)) : null;
   const row = {
-    type, bookingMode, status, slug, priceFrom, supplierId: supplier?.id ?? null, details, isFeatured, featuredPosition,
+    type, bookingMode, status, slug, priceFrom: type === "package" && lowest !== null ? lowest : priceFrom, supplierId: supplier?.id ?? null, details, isFeatured, featuredPosition,
     imageFileId: image.fileId ?? (form.get("removeImage") === "on" ? null : existing?.imageFileId ?? null),
   };
   try {

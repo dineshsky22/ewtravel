@@ -91,7 +91,8 @@ export default async function MyBookingPage({ params, searchParams }: {
         return (
           <section key={item.id} className="rounded-xl border border-slate-200 p-5">
             <h2 className="text-lg font-semibold">{item.title}</h2>
-            <p className="mt-1 text-slate-600">{dateMY(item.startsAt)} · {item.quantity} × {formatMoney(s.unitAmount, booking.currency)}</p>
+            <p className="mt-1 text-slate-600">{dateMY(item.startsAt)}{s.lines ? "" : ` · ${item.quantity} × ${formatMoney(s.unitAmount, booking.currency)}`}</p>
+            {s.lines ? <ul className="mt-2 text-sm text-slate-700">{s.lines.map((l) => <li key={l.key}>{l.quantity} × {l.label}, {formatMoney(l.amount, booking.currency)}</li>)}</ul> : null}
             {s.inclusions.length ? <><h3 className="mt-4 font-medium">Included</h3><ul className="list-disc pl-5">{s.inclusions.map((x) => <li key={x}>{x}</li>)}</ul></> : null}
             {s.cancellationPolicy ? <><h3 className="mt-4 font-medium">Cancellation policy</h3><p className="whitespace-pre-line">{s.cancellationPolicy}</p></> : null}
           </section>

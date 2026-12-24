@@ -3,6 +3,7 @@ import { useActionState } from "react";
 import { Field, FormMessage, Select, SubmitButton, TextArea } from "@/components/form";
 import { ImageField } from "@/components/image-field";
 import { saveProduct } from "../actions";
+import { PACKAGE_CATEGORIES } from "@/lib/packages";
 
 export function ProductForm({ id, imageId, suppliers, initial }: {
   id: string; imageId: string | null; suppliers: (readonly [string, string])[]; initial: Record<string, string>;
@@ -35,6 +36,23 @@ export function ProductForm({ id, imageId, suppliers, initial }: {
         <Field label="Deposit (% of the total)" name="depositPercent" type="number" min="1" max="99" defaultValue={v.depositPercent} error={e?.depositPercent} hint="Empty means customers pay in full." />
         <Field label="Balance due, days before travel" name="balanceDaysBefore" type="number" min="1" max="365" defaultValue={v.balanceDaysBefore} error={e?.balanceDaysBefore} hint="Closer to the date than this, customers pay in full." />
       </div>
+      <fieldset className="flex flex-col gap-4 rounded-lg border border-slate-200 p-4">
+        <legend className="px-1 font-semibold">Holiday package (packages only)</legend>
+        <div className="grid gap-4 md:grid-cols-4">
+          <Select label="Category" name="category" defaultValue={v.category} error={e?.category} options={[["", "None"], ...PACKAGE_CATEGORIES]} />
+          <Field label="Destination" name="destination" maxLength={120} defaultValue={v.destination} error={e?.destination} />
+          <Field label="Days" name="days" type="number" min="1" max="60" defaultValue={v.days} error={e?.days} />
+          <Field label="Nights" name="nights" type="number" min="0" max="60" defaultValue={v.nights} error={e?.nights} />
+        </div>
+        <TextArea label="Day-by-day itinerary" name="itinerary" rows={8} defaultValue={v.itinerary} error={e?.itinerary}
+          hint="Leave an empty line between days. The first line of each day is its title, for example: Day 1: Arrive in Bali." />
+        <TextArea label="Not included, one per line" name="exclusions" rows={3} defaultValue={v.exclusions} error={e?.exclusions} />
+        <div className={pair}>
+          <TextArea label="Price types" name="priceTypes" rows={4} defaultValue={v.priceTypes} error={e?.priceTypes}
+            hint='One per line, per person: "Adult, twin sharing | 2490.00". Replaces the single price; the lowest is shown as "from".' />
+          <TextArea label="Departure dates" name="departures" rows={4} defaultValue={v.departures} error={e?.departures} hint="One per line, for example 2027-03-15. Empty means any date." />
+        </div>
+      </fieldset>
       <ImageField imageId={imageId} error={e?.image} />
       <div className={pair}>
         <Field label="Page address" name="slug" maxLength={80} defaultValue={v.slug} error={e?.slug} hint="Empty makes one from the title." />

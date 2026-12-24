@@ -14,10 +14,11 @@ export default async function AdminEnquiryPage({ params }: { params: Promise<{ r
   const q = await getEnquiry((await params).reference);
   if (!q) notFound();
   const rows: [string, React.ReactNode][] = [
-    ["Organisation", `${q.organisationName} (${labelOf(ORGANISATION_TYPES, q.organisationType)})`],
+    ...(q.kind === "package"
+      ? [["Package", q.productSlug ? <a href={`/products/${q.productSlug}`} className="text-sky-800 underline">{q.destination}</a> : q.destination] as [string, React.ReactNode]]
+      : [["Organisation", `${q.organisationName} (${labelOf(ORGANISATION_TYPES, q.organisationType ?? "")})`] as [string, React.ReactNode]]),
     ["Contact", <>{q.contactName}{q.jobTitle ? `, ${q.jobTitle}` : ""}<br /><a href={`mailto:${q.email}`} className="text-sky-800 underline">{q.email}</a>, <a href={`tel:${q.phone.replace(/[ -]/g, "")}`} className="text-sky-800 underline">{q.phone}</a></>],
-    ["Travel", labelOf(TRAVEL_TYPES, q.travelType)],
-    ["Destination", q.destination],
+    ...(q.kind === "corporate" ? [["Travel", labelOf(TRAVEL_TYPES, q.travelType ?? "")], ["Destination", q.destination]] as [string, React.ReactNode][] : []),
     ["Dates", q.departOn || q.returnOn ? `${day(q.departOn)} to ${day(q.returnOn)}` : "Not given"],
     ["Travellers", q.travellers],
     ["Language", q.locale === "ms" ? "Bahasa Malaysia" : "English"],
@@ -27,7 +28,7 @@ export default async function AdminEnquiryPage({ params }: { params: Promise<{ r
   return (
     <div className="flex max-w-4xl flex-col gap-8">
       <div>
-        <Link href="/admin/enquiries" className="text-sm text-sky-800 underline">Back to corporate requests</Link>
+        <Link href="/admin/enquiries" className="text-sm text-sky-800 underline">Back to quotation requests</Link>
         <h1 className="mt-2 text-2xl font-semibold">Quotation request <span data-reference>{q.reference}</span></h1>
         <p className="mt-1 text-sm text-slate-600">{labelOf(ENQUIRY_STATUSES, q.status)}</p>
       </div>
