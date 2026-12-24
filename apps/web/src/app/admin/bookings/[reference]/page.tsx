@@ -4,6 +4,8 @@ import { BookingBadge, CaseBadge, PaymentBadge, PaymentStateBadge, RefundBadge }
 import { requireStaff } from "@/lib/auth/current";
 import { CASE_KIND, dateMY, dateTimeMY, FULFILMENT_STATUS, NEXT_STATUS, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
 import { BookedFlight } from "@/components/flights/booked-flight";
+import { BookedHotel } from "@/components/hotels/booked-hotel";
+import { isHotelSnapshot } from "@/lib/hotels/booking";
 import { getBooking, getPassportEnds, hasVoucher } from "@/lib/bookings/service";
 import { hasETicket, isFlightSnapshot } from "@/lib/flights/booking";
 import { formatMoney } from "@/lib/money";
@@ -55,7 +57,15 @@ export default async function AdminBookingPage({ params }: { params: Promise<{ r
 
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold">Items</h2>
-        {booking.items.map((item) => isFlightSnapshot(item.snapshot) ? (
+        {booking.payAtProperty ? <p className="rounded-md bg-sky-50 px-3 py-2 text-sm text-sky-900">The customer pays at the hotel. Nothing is collected online.</p> : null}
+        {booking.items.map((item) => isHotelSnapshot(item.snapshot) ? (
+          <div key={item.id} className="flex flex-col gap-3">
+            <BookedHotel s={item.snapshot} status={item.fulfilmentStatus} confirmation={item.supplierReference} currency={booking.currency} staff />
+            {canManage && open && item.fulfilmentStatus !== "pending" ? (
+              <ItemForm itemId={item.id} status={item.fulfilmentStatus} reference={item.supplierReference ?? ""} confirmed={booking.status === "confirmed"} />
+            ) : null}
+          </div>
+        ) : isFlightSnapshot(item.snapshot) ? (
           <BookedFlight key={item.id} s={item.snapshot} status={item.fulfilmentStatus} pnr={item.supplierReference} travellers={booking.travellers}
             currency={booking.currency} paid={options.paid > 0} passports={passports}>
             {canManage && open && item.fulfilmentStatus === "requested" ? (

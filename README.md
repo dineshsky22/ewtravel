@@ -93,6 +93,13 @@ The map uses OpenStreetMap's free tiles, which suit light use. Before a busy lau
 
 The apps use `/api/v1/hotels/search` and `/api/v1/hotels/<id>` with the same query as the website.
 
+Booking: after the room choice the customer gives the lead guest of each room and chooses to pay now, pay a 30%
+deposit (balance due on the last free cancellation day) or pay at the hotel. A deposit and paying at the hotel are
+offered only when every room is free to cancel. Paying sends the booking to the hotel; paying at the hotel sends it
+straight away. The voucher PDF carries the hotel's confirmation number. While free cancellation lasts, the customer
+cancels on their booking page and finance refunds any payment from the admin. With test hotels, a lead guest with the
+surname `Fail` is refused by the hotel.
+
 ## Corporate requests
 
 `/corporate` is the business page with the quotation request form. A request gets a `QR-` reference, an

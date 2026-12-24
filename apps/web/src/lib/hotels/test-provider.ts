@@ -1,5 +1,6 @@
 // Pretend hotels for development and demos, used until a hotel supplier account is approved.
 // The same search always gives the same hotels and prices. Names are made up; areas and city centres are real.
+import { createHash } from "node:crypto";
 import { DESTINATIONS, findDestination, TAXES, type Destination } from "./destinations";
 import type { Amenity, Hotel, HotelProvider, HotelResult, HotelSearch, RoomOption } from "./types";
 
@@ -122,6 +123,16 @@ function results(search: HotelSearch): HotelResult[] {
 
 export const testHotels: HotelProvider = {
   testData: true,
+  commissionPercent: 12,
+  // A lead guest with the surname "Fail" is refused, to test what happens when a hotel says no.
+  async book(request) {
+    if (request.rooms.some((r) => /\bfail$/i.test(r.leadGuest.trim()))) return { status: "failed", message: "The hotel has no rooms left at this rate." };
+    const code = createHash("sha256").update(request.idempotencyKey).digest("hex").slice(0, 8).toUpperCase();
+    return { status: "confirmed", supplierReference: `HTL-${code}` };
+  },
+  async cancel() {
+    return { ok: true };
+  },
   async search(search) {
     return results(search);
   },

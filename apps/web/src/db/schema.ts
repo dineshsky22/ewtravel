@@ -213,6 +213,8 @@ export const bookings = pgTable("bookings", {
   balanceDueOn: date(),
   /** Last time the price was rechecked with the supplier. */
   priceCheckedAt: at(),
+  /** Hotel bookings paid at the hotel: nothing is taken online. */
+  payAtProperty: boolean().notNull().default(false),
   /** A promotion code used on this booking. `totalAmount` is already after the discount. */
   promotionId: uuid().references(() => promotions.id),
   discountAmount: money().notNull().default(0),

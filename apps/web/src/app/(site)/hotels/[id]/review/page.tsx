@@ -1,11 +1,11 @@
 // The chosen rooms, checked on the server: every room must fit its group and be available, and the price is
-// asked for again. Guest details and payment follow from here (Hotels 2).
+// asked for again. Guest details and payment follow on the checkout page.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { boardText, describeGroup, Stars } from "@/components/hotels/hotel-parts";
 import { getHotelProvider, toHotelSearch } from "@/lib/hotels";
-import { fitProblem, priceRoom } from "@/lib/hotels/pricing";
+import { chooseRooms } from "@/lib/hotels/booking";
 import { makeT } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { formatMoney } from "@/lib/money";
@@ -27,18 +27,7 @@ export default async function HotelReviewPage({ params, searchParams }: { params
   if (!result) notFound();
   const { hotel } = result;
 
-  // Check every choice again: it exists, fits its group, and is not chosen more times than there are rooms left.
-  const problems: string[] = [];
-  const used = new Map<string, number>();
-  const chosen = search.rooms.map((request, i) => {
-    const option = result.rooms.find((o) => o.code === raw[`r${i + 1}`]);
-    if (!option) { problems.push(t("Room {n}: this rate is no longer available.", { n: i + 1 })); return null; }
-    const problem = fitProblem(option, request);
-    if (problem) { problems.push(`${t("Room {n}", { n: i + 1 })}: ${option.name}. ${t(problem)}.`); return null; }
-    used.set(option.code, (used.get(option.code) ?? 0) + 1);
-    if (used.get(option.code)! > option.left) { problems.push(t("Room {n}: the hotel has only {left} of these left.", { n: i + 1, left: option.left })); return null; }
-    return { request, option, price: priceRoom(option, request, hotel.taxes) };
-  });
+  const { problems, rooms: picked } = chooseRooms(result, search, raw, t);
   const back = `/hotels/${hotel.id}?${query}`;
   if (problems.length) {
     return (
@@ -49,7 +38,7 @@ export default async function HotelReviewPage({ params, searchParams }: { params
       </main>
     );
   }
-  const rooms = chosen.filter((c) => c !== null);
+  const rooms = picked;
   const total = rooms.reduce((s, c) => s + c.price.total, 0);
   const atHotel = rooms.reduce((s, c) => s + (c.price.atHotel?.amount ?? 0), 0);
   const nightDates = Array.from({ length: search.nights }, (_, n) => addDays(search.checkin, n));
@@ -84,7 +73,8 @@ export default async function HotelReviewPage({ params, searchParams }: { params
       <section className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
         <p className="flex justify-between text-lg font-bold"><span>{t("Total for the stay")}</span><span className="tabular-nums" data-total>{formatMoney(total)}</span></p>
         <p className="text-sm text-slate-600">{t("Taxes and charges included.")}{atHotel ? ` ${t("+ {amount} tourism tax at the hotel for foreign guests", { amount: formatMoney(atHotel) })}` : ""}</p>
-        <p className="mt-3 text-sm text-slate-700">{t("Next: guest details and payment. Online hotel booking opens with the next update.")}</p>
+        <Link href={`/hotels/${hotel.id}/checkout?${query}&${rooms.map((c, i) => `r${i + 1}=${encodeURIComponent(c.option.code)}`).join("&")}`}
+          className="mt-4 inline-block rounded-md bg-orange-600 px-5 py-2.5 font-semibold text-white hover:bg-orange-700">{t("Continue to guest details")}</Link>
       </section>
     </main>
   );

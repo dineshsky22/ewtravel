@@ -43,6 +43,13 @@
       "when": 1798006477116,
       "tag": "0005_corporate_enquiries",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798091002676,
+      "tag": "0006_hotel_booking",
+      "breakpoints": true
     }
   ]
 }

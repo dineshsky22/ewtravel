@@ -63,8 +63,24 @@ export type RoomOption = {
 
 export type HotelResult = { hotel: Hotel; rooms: RoomOption[] };
 
+export type HotelBookRequest = {
+  /** The booking item ID. The supplier must not book twice for the same key. */
+  idempotencyKey: string;
+  hotelId: string;
+  checkin: string;
+  checkout: string;
+  rooms: { code: string; adults: number; childAges: number[]; leadGuest: string }[];
+  contact: { name: string; email: string; phone: string | null };
+  specialRequests: string | null;
+};
+export type HotelBookAnswer = { status: "confirmed" | "failed"; supplierReference?: string; message?: string };
+
 export type HotelProvider = {
   testData: boolean;
+  /** What the supplier pays EW Travel, as a percent of the room price before taxes. */
+  commissionPercent: number;
+  book(request: HotelBookRequest): Promise<HotelBookAnswer>;
+  cancel(supplierReference: string): Promise<{ ok: boolean }>;
   search(search: HotelSearch): Promise<HotelResult[]>;
   /** Asks again for one hotel, so prices on the room page are current. */
   getHotel(search: HotelSearch, hotelId: string): Promise<HotelResult | null>;

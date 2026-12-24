@@ -1,0 +1,1 @@
+ALTER TABLE "bookings" ADD COLUMN "pay_at_property" boolean DEFAULT false NOT NULL;

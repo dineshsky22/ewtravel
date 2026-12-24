@@ -324,7 +324,7 @@ export const MS: Record<string, string> = {
   "Room for {n} nights": "Bilik untuk {n} malam",
   "Room total": "Jumlah bilik",
   "Total for the stay": "Jumlah untuk penginapan",
-  "Next: guest details and payment. Online hotel booking opens with the next update.": "Seterusnya: butiran tetamu dan bayaran. Tempahan hotel dalam talian dibuka dalam kemas kini seterusnya.",
+  "Continue to guest details": "Teruskan ke butiran tetamu",
   "Free Wi-Fi": "Wi-Fi percuma",
   "Swimming pool": "Kolam renang",
   Parking: "Tempat letak kereta",

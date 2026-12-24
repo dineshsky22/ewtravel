@@ -370,6 +370,8 @@ export async function fulfilBooking(bookingId: string, actorId: string | null, i
       // Flights are booked with the flight supplier from the fare the customer chose, not from a product.
       const answer = item.type === "flight" && !item.productId
         ? await (await import("@/lib/flights/booking")).orderFlight(booking, item)
+        : item.type === "hotel" && !item.productId
+        ? await (await import("@/lib/hotels/booking")).orderHotel(booking, item)
         : await connectionFor(supplier ?? null).fulfil({
         bookingReference: booking.reference,
         itemId: item.id,

@@ -6,12 +6,15 @@ import { FormMessage } from "@/components/form";
 import { requireUser } from "@/lib/auth/current";
 import { CASE_KIND, dateMY, dateTimeMY, PAYMENT_METHOD, PAYMENT_PURPOSE } from "@/lib/bookings/labels";
 import { BookedFlight } from "@/components/flights/booked-flight";
+import { BookedHotel } from "@/components/hotels/booked-hotel";
+import { canCancelFree, isHotelSnapshot } from "@/lib/hotels/booking";
 import { getCustomerBooking, hasVoucher, type Snapshot } from "@/lib/bookings/service";
 import { hasETicket, isFlightSnapshot } from "@/lib/flights/booking";
 import { formatMoney } from "@/lib/money";
 import { listBookingPayments, paymentOptions, syncPayment } from "@/lib/payments/service";
 import { getStripe } from "@/lib/payments/stripe";
 import { isUuid } from "@/lib/validate";
+import { CancelHotelForm } from "./cancel-hotel";
 import { CaseForm } from "./case-form";
 import { PayForm } from "./pay-form";
 
@@ -51,7 +54,8 @@ export default async function MyBookingPage({ params, searchParams }: {
   const history = back ? await listBookingPayments(booking.id) : payments;
   const options = await paymentOptions(booking);
   const online = getStripe() !== null;
-  const isNew = query.new && booking.status === "pending";
+  const isNew = query.new && (booking.status === "pending" || (booking.payAtProperty && booking.status === "confirmed"));
+  const freeUntil = canCancelFree(booking);
   return (
     <main id="main" className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6">
       <div>
@@ -61,8 +65,14 @@ export default async function MyBookingPage({ params, searchParams }: {
       </div>
       {isNew ? <FormMessage success={booking.items.some((i) => i.type === "flight")
         ? `Your flight booking is saved and we emailed ${booking.contactEmail}. Pay below to book the seats; the airline then issues your e-ticket.`
+        : booking.payAtProperty
+        ? `Your hotel booking is saved and we emailed ${booking.contactEmail}. You pay at the hotel.`
+        : booking.items.some((i) => i.type === "hotel")
+        ? `Your hotel booking is saved and we emailed ${booking.contactEmail}. Pay below to book the rooms; your voucher follows once the hotel confirms.`
         : `Thank you. We received your booking and emailed ${booking.contactEmail}. We will email you again when it is confirmed.`} /> : null}
       {returned ? <FormMessage {...returned} /> : null}
+      {query.cancelled && booking.status === "cancelled" ? <FormMessage success="Your booking is cancelled free of charge. We emailed you the details." /> : null}
+      {booking.status === "confirmed" && booking.payAtProperty ? <FormMessage success="Your rooms are confirmed. You pay the hotel when you check in." /> : null}
       {hasETicket(booking) ? (
         <a href={`/account/bookings/${booking.reference}/e-ticket`} className="self-start rounded-md bg-sky-800 px-4 py-2 font-medium text-white hover:bg-sky-900">Download e-ticket (PDF)</a>
       ) : null}
@@ -71,6 +81,9 @@ export default async function MyBookingPage({ params, searchParams }: {
       ) : null}
 
       {booking.items.map((item) => {
+        if (isHotelSnapshot(item.snapshot)) {
+          return <BookedHotel key={item.id} s={item.snapshot} status={item.fulfilmentStatus} confirmation={item.supplierReference} currency={booking.currency} />;
+        }
         if (isFlightSnapshot(item.snapshot)) {
           return <BookedFlight key={item.id} s={item.snapshot} status={item.fulfilmentStatus} pnr={item.supplierReference} travellers={booking.travellers} currency={booking.currency} paid={options.paid > 0} />;
         }
@@ -96,7 +109,8 @@ export default async function MyBookingPage({ params, searchParams }: {
       <section className="rounded-xl border border-slate-200 p-5">
         <h2 className="text-lg font-semibold">Payment</h2>
         <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2">
-          <dt className="text-slate-500">Paid</dt><dd>{formatMoney(options.paid, booking.currency)} of {formatMoney(booking.totalAmount, booking.currency)}</dd>
+          {booking.payAtProperty ? <><dt className="text-slate-500">Pay at hotel</dt><dd>{formatMoney(booking.totalAmount, booking.currency)}, when you check in</dd></>
+            : <><dt className="text-slate-500">Paid</dt><dd>{formatMoney(options.paid, booking.currency)} of {formatMoney(booking.totalAmount, booking.currency)}</dd></>}
           {options.refunded ? <><dt className="text-slate-500">Refunded</dt><dd>{formatMoney(options.refunded, booking.currency)}</dd></> : null}
           {options.due && options.paid ? <><dt className="text-slate-500">Balance</dt><dd className="font-semibold">{formatMoney(options.due, booking.currency)}{booking.balanceDueOn ? `, to pay by ${dateMY(new Date(`${booking.balanceDueOn}T00:00:00+08:00`))}` : ""}</dd></> : null}
         </dl>
@@ -139,6 +153,7 @@ export default async function MyBookingPage({ params, searchParams }: {
           </ul>
         </section>
       ) : null}
+      {freeUntil ? <CancelHotelForm reference={booking.reference} until={freeUntil} refund={options.paid - options.refunded > 0 ? formatMoney(options.paid - options.refunded, booking.currency) : null} /> : null}
       {booking.status === "pending" || booking.status === "confirmed" ? (
         <section>
           <h2 className="mb-3 text-lg font-semibold">Change or cancel</h2>

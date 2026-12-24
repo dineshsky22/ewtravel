@@ -77,7 +77,8 @@ export async function paymentOptions(booking: Booking): Promise<PayOptions> {
   const { paid, refunded } = await sums(booking.id);
   const [waiting] = await getDb().select({ id: payments.id }).from(payments)
     .where(and(eq(payments.bookingId, booking.id), eq(payments.state, "pending")));
-  const open = booking.status === "pending" || booking.status === "confirmed";
+  // Paid at the hotel: nothing is taken online.
+  const open = (booking.status === "pending" || booking.status === "confirmed") && !booking.payAtProperty;
   const due = open && refunded === 0 ? Math.max(0, booking.totalAmount - paid) : 0;
   const deposit = due && paid === 0 && booking.depositAmount && booking.balanceDueOn && booking.balanceDueOn > todayMY()
     ? booking.depositAmount : null;
