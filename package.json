@@ -2,7 +2,7 @@
   "name": "ewtravel",
   "private": true,
   "workspaces": [
-    "apps/*"
+    "apps/web"
   ],
   "engines": {
     "node": ">=22.18"

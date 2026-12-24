@@ -101,6 +101,10 @@ acknowledgement email to the sender, and, when `CORPORATE_EMAIL` is set, a note 
 documents, and set a status and note. Up to 5 documents of 10 MB each are accepted: PDF, JPG, PNG, Word (.docx)
 and Excel (.xlsx).
 
+## Mobile app
+
+The iOS and Android app is in `apps/mobile` (Expo). See [apps/mobile/README.md](apps/mobile/README.md).
+
 ## Change the database
 
 1. Edit `apps/web/src/db/schema.ts`.
