@@ -29,7 +29,7 @@ export function BannerCarousel({ banners, locale }: { banners: Banner[]; locale:
     <section
       aria-roledescription="carousel"
       aria-label={t("Featured banners")}
-      className="relative h-[34rem] overflow-hidden bg-gradient-to-br from-sky-900 to-sky-950 text-white sm:h-[40rem]"
+      className="relative h-[22rem] overflow-hidden rounded-[2rem] bg-gradient-to-br from-sky-800 to-sky-950 text-white shadow-xl shadow-slate-900/10 sm:h-[26rem]"
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -47,15 +47,15 @@ export function BannerCarousel({ banners, locale }: { banners: Banner[]; locale:
           {b.image ? <Image src={b.image} alt="" fill sizes="100vw" preload={i === 0} className="object-cover" /> : null}
           {/* Keeps white text readable on any photo. */}
           {b.image ? <div className="absolute inset-0 bg-gradient-to-r from-sky-950/90 via-sky-950/55 to-sky-950/10" /> : null}
-          <div className="relative mx-auto flex h-full max-w-7xl flex-col items-start justify-center gap-5 px-4 pb-36 sm:px-6">
-            <h2 className="line-clamp-3 max-w-3xl font-display text-4xl font-semibold leading-[1.08] sm:text-6xl">{b.title}</h2>
+          <div className="relative flex h-full flex-col items-start justify-center gap-4 px-8 pb-14 sm:px-14">
+            <h2 className="line-clamp-2 max-w-2xl font-display text-3xl font-semibold leading-[1.1] sm:text-5xl">{b.title}</h2>
             {b.text ? <p className="line-clamp-3 max-w-xl text-lg leading-relaxed text-white/85">{b.text}</p> : null}
             {b.href ? <Link href={b.href} className="rounded-full bg-orange-300 px-7 py-3 font-semibold text-sky-950 shadow-lg shadow-black/20 transition hover:bg-orange-200">{t("Find out more")}</Link> : null}
           </div>
         </div>
       ))}
       {many ? (
-        <div className="absolute inset-x-0 bottom-32 mx-auto flex max-w-7xl items-center gap-1 px-4 sm:px-6">
+        <div className="absolute inset-x-0 bottom-5 flex items-center gap-1 px-6 sm:px-12">
           <ControlButton label={t(paused ? "Play banners" : "Pause banners")} onClick={() => setPaused((p) => !p)}>
             {paused ? <path d="M8 5l11 7-11 7z" fill="currentColor" /> : <path d="M8 5v14M16 5v14" />}
           </ControlButton>

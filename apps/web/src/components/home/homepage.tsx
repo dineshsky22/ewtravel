@@ -120,15 +120,7 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
 
   return (
     <main id="main">
-      {items.banner.length ? (
-        <>
-          <h1 className="sr-only">{text("heroTitle")}</h1>
-          <BannerCarousel locale={locale} banners={items.banner.map((b) => ({ id: b.id, title: title(b), text: summary(b), image: imageUrl(b.imageFileId), href: b.linkUrl }))} />
-          <div className="relative z-10 mx-auto -mt-28 max-w-7xl px-4 pb-6 sm:px-6">
-            <SearchPanel today={todayMY()} locale={locale} />
-          </div>
-        </>
-      ) : (
+      {
         // The welcome and the search form fit on one screen together, over the moving globe.
         <section className="relative isolate text-white">
           <HeroArt />
@@ -165,7 +157,12 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
             </div>
           </div>
         </section>
-      )}
+      }
+      {items.banner.length ? (
+        <section aria-label={t("Featured banners")} className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
+          <BannerCarousel locale={locale} banners={items.banner.map((b) => ({ id: b.id, title: title(b), text: summary(b), image: imageUrl(b.imageFileId), href: b.linkUrl }))} />
+        </section>
+      ) : null}
       {shown.map((key, i) => {
         const dark = key === "reasons" || key === "signup";
         const tone = key === "reasons" ? "bg-sky-950 text-white" : key === "signup" ? "" : i % 2 ? "bg-slate-50" : "";
