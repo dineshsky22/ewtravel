@@ -32,7 +32,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         <Link href="/admin/content/settings" className={button}>Texts, sections, social, SEO and analytics</Link>
       </div>
       {params.saved ? <FormMessage success="Saved." /> : null}
-      {(Object.entries(CONTENT_KINDS) as [ContentKind, (typeof CONTENT_KINDS)[ContentKind]][]).map(([kind, info]) => (
+      {(Object.entries(CONTENT_KINDS) as [ContentKind, (typeof CONTENT_KINDS)[ContentKind]][]).filter(([kind]) => kind !== "banner").map(([kind, info]) => (
         <section key={kind}>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-lg font-semibold">{info.label}</h2>
@@ -47,7 +47,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
                 <span className="text-slate-600">{state(i, now)}</span>
               </li>
             ))}
-            {items.some((i) => i.kind === kind) ? null : <li className="px-4 py-3 text-sm text-slate-500">None yet. The section stays hidden{kind === "banner" ? " and the main heading shows instead" : ""}.</li>}
+            {items.some((i) => i.kind === kind) ? null : <li className="px-4 py-3 text-sm text-slate-500">None yet. The section stays hidden.</li>}
           </ul>
         </section>
       ))}

@@ -10,7 +10,6 @@ import { makeT, pick } from "@/lib/i18n";
 import { formatMoney } from "@/lib/money";
 import { getLocale } from "@/lib/locale";
 import { SEARCH_TABS, todayMY } from "@/lib/search";
-import { BannerCarousel } from "./banner-carousel";
 import { HeroArt } from "./hero-art";
 
 const ICONS: Record<string, string> = {
@@ -158,11 +157,6 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
           </div>
         </section>
       }
-      {items.banner.length ? (
-        <section aria-label={t("Featured banners")} className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
-          <BannerCarousel locale={locale} banners={items.banner.map((b) => ({ id: b.id, title: title(b), text: summary(b), image: imageUrl(b.imageFileId), href: b.linkUrl }))} />
-        </section>
-      ) : null}
       {shown.map((key, i) => {
         const dark = key === "reasons" || key === "signup";
         const tone = key === "reasons" ? "bg-sky-950 text-white" : key === "signup" ? "" : i % 2 ? "bg-slate-50" : "";

@@ -8,7 +8,7 @@ accounts below are ready.
 
 | Area | What works |
 | --- | --- |
-| Homepage and content | Banners, offers, destinations, articles and featured products, edited by staff, in English and Bahasa Malaysia |
+| Homepage and content | Offers, destinations, articles and featured products, edited by staff, in English and Bahasa Malaysia |
 | Flights | Search, results, fares, passenger and passport details, extras, promotion codes, payment, e-ticket PDF (sample flights) |
 | Hotels | Search with rooms and child ages, map, room choice, guest details, pay now, deposit or pay at hotel, voucher PDF, free cancellation (sample hotels) |
 | Holiday packages | Categories, day-by-day itinerary, inclusions and exclusions, price types, departure dates, Book now with deposit and balance, quote and enquiry requests |

@@ -81,7 +81,7 @@ first and last days, an optional minimum total and an optional use limit. Stop a
 
 ## Homepage content
 
-Banners, offers, destinations, reasons to book, testimonials and articles, in English and Bahasa Malaysia, each with
+Offers, destinations, reasons to book, testimonials and articles, in English and Bahasa Malaysia, each with
 optional publish and expiry times. Preview shows the homepage as it will look. Texts, sections, social links, SEO and
 the analytics ID are under Texts, sections, social, SEO and analytics.
 
