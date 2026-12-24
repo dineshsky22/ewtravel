@@ -108,6 +108,15 @@ departure dates. The "how customers book" setting gives Book now (with the depos
 product), Request a quote or Enquire; quotes and enquiries arrive with the corporate requests under Quotation requests.
 `npm run db:demo` adds five sample packages.
 
+## SOS numbers
+
+`/sos` lists the official emergency numbers, Malaysian embassies and safety notes for each country, without logging in.
+Staff with the "Edit SOS numbers" permission (content editors and admins) manage them under SOS numbers in the admin.
+A number can only be published with its official source and the day it was checked, and numbers checked more than a
+year ago are marked for checking again. The apps read the same published data from `/api/v1/sos`.
+`npm run db:demo` adds numbers for Malaysia, Singapore, Thailand and Japan from their official pages; staff check
+them again before launch.
+
 ## Corporate requests
 
 `/corporate` is the business page with the quotation request form. A request gets a `QR-` reference, an

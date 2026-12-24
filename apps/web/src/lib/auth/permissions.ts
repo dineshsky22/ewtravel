@@ -19,6 +19,7 @@ export const PERMISSIONS = {
   "content.manage": "Edit website content",
   "promotions.manage": "Create and stop promotion codes",
   "reports.read": "See sales reports",
+  "sos.manage": "Edit SOS numbers and embassies",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -61,7 +62,7 @@ export const ROLES: readonly RoleDefinition[] = [
     key: "content_editor",
     name: "Content editor",
     description: "Edits products and website content.",
-    permissions: ["admin.access", "products.manage", "content.manage", "promotions.manage"],
+    permissions: ["admin.access", "products.manage", "content.manage", "promotions.manage", "sos.manage"],
   },
   {
     key: "support",

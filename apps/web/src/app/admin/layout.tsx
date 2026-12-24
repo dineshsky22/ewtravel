@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; permission: Permission }[] = [
   { href: "/admin/products", label: "Products", permission: "products.manage" },
   { href: "/admin/promotions", label: "Promotions", permission: "promotions.manage" },
   { href: "/admin/content", label: "Homepage content", permission: "content.manage" },
+  { href: "/admin/sos", label: "SOS numbers", permission: "sos.manage" },
   { href: "/admin/users?kind=customer", label: "Customers", permission: "users.read" },
   { href: "/admin/users?kind=staff", label: "Staff", permission: "users.read" },
   { href: "/admin/roles", label: "Roles", permission: "admin.access" },

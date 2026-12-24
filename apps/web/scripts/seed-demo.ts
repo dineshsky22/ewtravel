@@ -8,7 +8,7 @@ if (!process.env.DATABASE_URL?.startsWith("pglite://") && process.env.ALLOW_DEMO
   process.exit(1);
 }
 const { db, close } = await openDb();
-const { suppliers, products, productTranslations } = schema;
+const { suppliers, products, productTranslations, sosCountries, emergencyContacts } = schema;
 
 const DEMO = [
   {
@@ -125,6 +125,44 @@ const PACKAGES = [
   },
 ];
 
+// SOS numbers checked against each official page while building the demo site. Staff check them again before launch.
+const CHECKED = new Date().toISOString().slice(0, 10);
+const MY_GOV = ["Malaysian Government portal", "https://www.malaysia.gov.my/en/categories/safety-and-community/public-safety/mers-999-emergency-line"] as const;
+const SG_GOV = ["Singapore Government", "https://www.gov.sg/contact-us/"] as const;
+const SCDF = ["Singapore Civil Defence Force", "https://www.scdf.gov.sg/"] as const;
+const TH_GOV = ["Royal Thai Government", "https://www.thailand.go.th/issue-focus-detail/009_152"] as const;
+const JNTO = ["Japan National Tourism Organization", "https://www.japan.travel/en/plan/hotline/"] as const;
+type Num = readonly [service: "general" | "police" | "ambulance" | "fire" | "tourist_police", label: string, number: string, note: string | null, source: readonly [string, string]];
+const SOS: { code: string; safety: string; safetyMs: string; numbers: Num[] }[] = [
+  {
+    code: "MY",
+    safety: "999 connects you to police, ambulance, fire and civil defence.\nKeep a copy of your passport and booking details on your phone.",
+    safetyMs: "999 menghubungkan anda dengan polis, ambulans, bomba dan pertahanan awam.\nSimpan salinan pasport dan butiran tempahan dalam telefon anda.",
+    numbers: [["general", "MERS 999", "999", "Police, ambulance, fire and rescue, and civil defence.", MY_GOV]],
+  },
+  {
+    code: "SG",
+    safety: "Police is 999. Ambulance and fire are 995.\nCarry your passport or a copy: police may ask for identification.",
+    safetyMs: "Polis 999. Ambulans dan bomba 995.\nBawa pasport atau salinannya: polis mungkin meminta pengenalan diri.",
+    numbers: [["police", "Police", "999", null, SG_GOV], ["ambulance", "Emergency ambulance", "995", null, SCDF], ["fire", "Fire and rescue", "995", null, SCDF]],
+  },
+  {
+    code: "TH",
+    safety: "Tourist police on 1155 speak English and answer 24 hours a day.\nThe 191 operator may not speak English: try 1155 if you need help in English.",
+    safetyMs: "Polis pelancong di 1155 bercakap bahasa Inggeris dan dibuka 24 jam.\nOperator 191 mungkin tidak bercakap bahasa Inggeris: cuba 1155 jika perlukan bantuan dalam bahasa Inggeris.",
+    numbers: [
+      ["tourist_police", "Tourist police", "1155", "English spoken, 24 hours.", TH_GOV], ["police", "Police", "191", null, TH_GOV],
+      ["ambulance", "Medical emergency", "1669", null, TH_GOV], ["fire", "Fire", "199", null, TH_GOV],
+    ],
+  },
+  {
+    code: "JP",
+    safety: "Police is 110. Fire and ambulance are 119.\nAmbulance transport by the fire service is free of charge.",
+    safetyMs: "Polis 110. Bomba dan ambulans 119.\nPengangkutan ambulans oleh perkhidmatan bomba adalah percuma.",
+    numbers: [["police", "Police", "110", null, JNTO], ["ambulance", "Ambulance", "119", null, JNTO], ["fire", "Fire", "119", null, JNTO]],
+  },
+];
+
 try {
   for (const p of PACKAGES) {
     const lowest = p.details.priceTypes?.length ? Math.min(...p.details.priceTypes.map((x) => x.amount)) : null;
@@ -147,6 +185,14 @@ try {
     // Keeps demo settings (such as the deposit) up to date in a database made by an earlier version.
     else await db.update(products).set({ details: d.details }).where(eq(products.slug, d.slug));
     console.log(`${product ? "Added" : "Updated"}: ${d.slug}`);
+  }
+  for (const c of SOS) {
+    const [added] = await db.insert(sosCountries).values({ code: c.code, safetyInfo: c.safety, safetyInfoMs: c.safetyMs, isPublished: true }).onConflictDoNothing().returning();
+    if (!added) continue; // Staff may have changed it: leave it alone.
+    await db.insert(emergencyContacts).values(c.numbers.map(([service, label, number, note, [sourceName, sourceUrl]], i) => ({
+      countryCode: c.code, service, label, number, note, sourceName, sourceUrl, verifiedOn: CHECKED, isPublished: true, sortOrder: i,
+    })));
+    console.log(`Added SOS numbers: ${c.code}`);
   }
 } finally {
   await close();

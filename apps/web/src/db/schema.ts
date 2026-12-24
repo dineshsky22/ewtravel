@@ -472,3 +472,61 @@ export const siteSettings = pgTable("site_settings", {
   updatedById: uuid().references(() => users.id),
   updatedAt: updatedAt(),
 });
+
+// ---------- SOS numbers ----------
+
+export const sosService = pgEnum("sos_service", ["general", "police", "ambulance", "fire", "tourist_police", "other"]);
+
+/** One row per country on the SOS page, with its safety notes. Names come from the ISO code. */
+export const sosCountries = pgTable("sos_countries", {
+  code: text().primaryKey(),
+  safetyInfo: text().notNull().default(""),
+  safetyInfoMs: text().notNull().default(""),
+  isPublished: boolean().notNull().default(false),
+  updatedById: uuid().references(() => users.id),
+  updatedAt: updatedAt(),
+}, (t) => [check("sos_countries_code_check", sql`${t.code} ~ '^[A-Z]{2}$'`)]);
+
+/** A number is shown to the public only when published, and it can only be published with its official source and the day it was checked. */
+export const emergencyContacts = pgTable("emergency_contacts", {
+  id: id(),
+  countryCode: text().notNull().references(() => sosCountries.code, { onDelete: "cascade" }),
+  service: sosService().notNull(),
+  label: text().notNull(),
+  number: text().notNull(),
+  note: text(),
+  sourceName: text(),
+  sourceUrl: text(),
+  verifiedOn: date(),
+  isPublished: boolean().notNull().default(false),
+  sortOrder: integer().notNull().default(0),
+  updatedById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.countryCode, t.sortOrder),
+  check("emergency_contacts_verified_check", sql`not ${t.isPublished} or (${t.sourceName} is not null and ${t.sourceUrl} is not null and ${t.verifiedOn} is not null)`),
+]);
+
+/** Malaysian embassies and consulates in each country. Same publishing rule as emergency numbers. */
+export const embassies = pgTable("embassies", {
+  id: id(),
+  countryCode: text().notNull().references(() => sosCountries.code, { onDelete: "cascade" }),
+  name: text().notNull(),
+  city: text().notNull(),
+  address: text(),
+  phone: text(),
+  emergencyPhone: text(),
+  email: text(),
+  website: text(),
+  sourceName: text(),
+  sourceUrl: text(),
+  verifiedOn: date(),
+  isPublished: boolean().notNull().default(false),
+  updatedById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.countryCode),
+  check("embassies_verified_check", sql`not ${t.isPublished} or (${t.sourceName} is not null and ${t.sourceUrl} is not null and ${t.verifiedOn} is not null)`),
+]);

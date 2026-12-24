@@ -35,6 +35,7 @@ export async function SiteHeader() {
           </ul>
         </nav>
         <div className="ml-auto flex items-center gap-2 text-sm">
+          <Link href="/sos" className="rounded-md bg-red-600 px-3 py-2 font-bold text-white hover:bg-red-700">SOS<span className="sr-only"> {t("emergency numbers")}</span></Link>
           <LanguageSwitch locale={locale} label={t("Language")} />
           <div className="hidden items-center gap-1 lg:flex">
             {account.map((l) => (
