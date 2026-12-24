@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Sora } from "next/font/google";
 import { getLocale } from "@/lib/locale";
 import { siteUrl } from "@/lib/mailer";
 import "./globals.css";
 
-const heading = Playfair_Display({ subsets: ["latin"], variable: "--font-heading", display: "swap" });
+const heading = Sora({ subsets: ["latin"], variable: "--font-heading", display: "swap" });
 const body = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export function generateMetadata(): Metadata {

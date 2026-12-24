@@ -51,7 +51,7 @@
 @layer base {
   h1, h2 {
     font-family: var(--font-display);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.025em;
   }
   ::selection {
     background: var(--color-orange-200);
@@ -62,6 +62,17 @@
   }
 }
 
+/* Homepage welcome graphic: drifting clouds and a turning orbit ring. */
+@keyframes hero-drift {
+  from { transform: translateX(0); }
+  to { transform: translateX(160vw); }
+}
+@keyframes hero-spin {
+  to { transform: rotate(360deg); }
+}
+.hero-cloud { animation: hero-drift 45s linear infinite; }
+.hero-orbit { transform-box: view-box; transform-origin: 540px 290px; animation: hero-spin 80s linear infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise { animation: none; }
+  .animate-rise, .hero-cloud, .hero-orbit { animation: none; }
 }

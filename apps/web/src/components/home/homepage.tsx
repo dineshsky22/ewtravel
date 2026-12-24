@@ -10,6 +10,7 @@ import { makeT, pick } from "@/lib/i18n";
 import { getLocale } from "@/lib/locale";
 import { SEARCH_TABS, todayMY } from "@/lib/search";
 import { BannerCarousel } from "./banner-carousel";
+import { HeroArt } from "./hero-art";
 
 const ICONS: Record<string, string> = {
   flights: "M2 16l20-6-20-6 3 6-3 6zm3-6h9",
@@ -121,24 +122,28 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
         <>
           <h1 className="sr-only">{text("heroTitle")}</h1>
           <BannerCarousel locale={locale} banners={items.banner.map((b) => ({ id: b.id, title: title(b), text: summary(b), image: imageUrl(b.imageFileId), href: b.linkUrl }))} />
+          <div className="relative z-10 mx-auto -mt-28 max-w-7xl px-4 pb-6 sm:px-6">
+            <SearchPanel today={todayMY()} locale={locale} />
+          </div>
         </>
       ) : (
-        <section className="relative isolate overflow-hidden bg-sky-950 text-white">
-          <Image src="/images/sunset.jpg" alt="" fill preload sizes="100vw" className="-z-10 object-cover" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-sky-950/90 via-sky-950/55 to-sky-950/10" />
-          <div className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-sky-950/60 to-transparent" />
-          <div className="mx-auto flex min-h-[34rem] max-w-7xl flex-col justify-center px-4 pb-40 pt-16 sm:min-h-[40rem] sm:px-6">
-            <p className="flex animate-rise items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-orange-300">
-              <span aria-hidden="true" className="h-px w-10 bg-orange-300" />East West Travel
-            </p>
-            <h1 className="mt-5 max-w-3xl animate-rise text-4xl font-semibold leading-[1.08] [animation-delay:120ms] sm:text-6xl lg:text-7xl">{text("heroTitle")}</h1>
-            <p className="mt-6 max-w-xl animate-rise text-lg leading-relaxed text-white/85 [animation-delay:240ms]">{text("heroText")}</p>
+        // The welcome and the search form fit on one screen together, over the moving globe.
+        <section className="relative isolate text-white">
+          <HeroArt />
+          <div className="mx-auto flex max-w-7xl flex-col justify-center gap-7 px-4 py-10 sm:px-6 lg:min-h-[calc(100dvh-4.5rem)] lg:py-8">
+            <div>
+              <p className="flex animate-rise items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-orange-300">
+                <span aria-hidden="true" className="h-px w-10 bg-orange-300" />East West Travel
+              </p>
+              <h1 className="mt-4 max-w-5xl animate-rise text-4xl font-semibold leading-[1.1] [animation-delay:120ms] sm:text-5xl lg:text-6xl">{text("heroTitle")}</h1>
+              <p className="mt-4 max-w-2xl animate-rise text-lg leading-relaxed text-white/80 [animation-delay:240ms]">{text("heroText")}</p>
+            </div>
+            <div className="animate-rise [animation-delay:360ms]">
+              <SearchPanel today={todayMY()} locale={locale} />
+            </div>
           </div>
         </section>
       )}
-      <div className="relative z-10 mx-auto -mt-28 max-w-7xl px-4 pb-6 sm:px-6">
-        <SearchPanel today={todayMY()} locale={locale} />
-      </div>
       {shown.map((key, i) => {
         const dark = key === "reasons" || key === "signup";
         const tone = key === "reasons" ? "bg-sky-950 text-white" : key === "signup" ? "" : i % 2 ? "bg-slate-50" : "";

@@ -51,7 +51,7 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
   }
 
   return (
-    <div className="rounded-3xl bg-white/95 text-slate-900 shadow-2xl shadow-sky-950/15 ring-1 ring-white/60 backdrop-blur-xl">
+    <div className="rounded-3xl bg-white text-slate-900 shadow-2xl shadow-sky-950/25 ring-1 ring-white/60">
       {single ? null : (
         <div role="tablist" aria-label={t9n("What do you want to book?")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] border-b border-slate-100 px-3 pt-3 sm:px-5">
           {tabs.map((t, i) => (
