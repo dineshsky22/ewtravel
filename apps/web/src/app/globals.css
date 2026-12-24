@@ -83,6 +83,32 @@
 .hero-aurora { animation: hero-aurora 16s ease-in-out infinite; }
 .hero-orbit { transform-box: view-box; transform-origin: 540px 290px; animation: hero-spin 80s linear infinite; }
 
+/* Search panel: moving gold border, glow, flight route under the tabs, tab icon pop, button shine. */
+@keyframes search-border { to { background-position: 200% 0; } }
+@keyframes search-pulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.6; } }
+@keyframes search-dash { to { background-position: 12px 0; } }
+@keyframes search-fly { 0% { left: 0; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { left: calc(100% - 14px); opacity: 0; } }
+@keyframes tab-pop { 0% { transform: scale(0.6) rotate(-25deg); } 60% { transform: scale(1.25) rotate(6deg); } 100% { transform: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes btn-shine { 0%, 55% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(450%) skewX(-20deg); } }
+.search-frame {
+  background: linear-gradient(90deg, var(--color-orange-300), rgb(255 255 255 / 0.7), var(--color-sky-300), rgb(255 255 255 / 0.7), var(--color-orange-300)) 0 0 / 200% 100%;
+  animation: search-border 10s linear infinite;
+}
+.search-glow { background: linear-gradient(90deg, var(--color-orange-300), var(--color-sky-400), var(--color-orange-300)); animation: search-pulse 6s ease-in-out infinite; }
+.search-route { background: linear-gradient(90deg, var(--color-slate-200) 50%, transparent 0) 0 0 / 12px 1px; animation: search-dash 1.4s linear infinite; }
+.search-plane { animation: search-fly 12s ease-in-out infinite; }
+[aria-selected="true"] > .tab-icon { animation: tab-pop 0.5s ease-out; }
+.panel-in { animation: panel-in 0.35s ease-out; }
+.btn-shine::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: 30%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  animation: btn-shine 4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rise, .hero-cloud, .hero-orbit, .hero-bob, .hero-aurora { animation: none; }
+  .search-frame, .search-glow, .search-route, .search-plane, .tab-icon, .panel-in { animation: none; }
+  .search-plane { left: 50%; }
+  .btn-shine::after { display: none; }
 }
