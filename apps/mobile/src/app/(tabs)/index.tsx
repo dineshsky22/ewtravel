@@ -88,6 +88,8 @@ export default function Explore() {
       <View style={{ paddingHorizontal: 20, gap: 12 }}>
         <Promo icon="briefcase" tint="#B45309" title="Corporate and government travel" text="Send a quotation request with your documents and get a reference straight away." cta="Request a quote"
           onPress={() => Linking.openURL(`${API_URL}/corporate`)} />
+        <Promo icon="sparkles" tint="#7C3AED" title="Trip planner" text="Ask for destination ideas, a day-by-day plan or a budget, with trips you can book." cta="Start planning"
+          onPress={() => router.push("/assistant")} />
         <Promo icon="shield-checkmark" tint={colors.success} title="Travel safety" text="Emergency numbers and embassy contacts for your destination, in one place." cta="Open SOS"
           onPress={() => router.push("/sos")} />
       </View>

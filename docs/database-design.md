@@ -135,6 +135,7 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 - **Hotels** have no product either: the rooms, prices, payment choice and supplier commission are the item's snapshot, and `fulfilBooking()` books them with the hotel supplier. `bookings.pay_at_property` marks bookings paid at the hotel, which take no online payment.
 - **Holiday packages** are `products` of type `package`. Their category, itinerary, exclusions, price types and departure dates are in `products.details` (see `src/lib/packages.ts`), and `price_from` is the lowest price type. A booking keeps the chosen price types in the item snapshot. Package quotes and enquiries are `enquiries` with `kind` `package` and a `product_id`.
 - **SOS numbers** are `sos_countries` (safety notes, shown or hidden), `emergency_contacts` and `embassies`. A check constraint refuses a published number or embassy without its source name, official page and checked date. EW Travel's own support line is the `sos_support` row in `site_settings`.
+- **Travel assistant** conversations are not stored; the browser or app sends them with each question. `assistant_requests` keeps one row per question (address, user if logged in, provider) to limit how often one address can ask.
 - **Promotions** are counted in the same transaction as the booking, so a use limit holds when two people book at once. `bookings.discount_amount` is already taken off `total_amount`.
 - The voucher uses the PDF's built-in Latin fonts. Names in other scripts print as `?`, so the form asks for the name on the passport or IC.
 
@@ -156,7 +157,6 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 | RFQ and tenders | `tenders`, `tender_tasks` |
 | Groups and delegations | `travel_groups`, `group_members`, `room_allocations` |
 | Mobile app | `push_devices`, `notifications` |
-| AI assistant | `chat_sessions`, `chat_messages` |
 
 When corporate tables arrive, `bookings` gains nullable `organisation_id`, `quotation_id` and
 `project_reference` columns.

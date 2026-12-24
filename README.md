@@ -117,6 +117,15 @@ year ago are marked for checking again. The apps read the same published data fr
 `npm run db:demo` adds numbers for Malaysia, Singapore, Thailand and Japan from their official pages; staff check
 them again before launch.
 
+## Travel assistant
+
+`/assistant` on the website and Trip planner in the app suggest destinations, day-by-day plans, budgets and activities,
+with links to EW Travel listings. Listing prices come from the listings; every other cost is labelled as an estimate.
+A question about an emergency never reaches the AI: it gets the checked numbers from the SOS database and opens the SOS
+page. With `ANTHROPIC_API_KEY` set the assistant uses Claude (`ASSISTANT_MODEL`, default `claude-opus-5-6`), which can only
+search the published listings; without a key, or if Claude cannot be reached, a built-in demo planner answers. Each
+address can ask 30 questions an hour. Both use `POST /api/v1/assistant`.
+
 ## Corporate requests
 
 `/corporate` is the business page with the quotation request form. A request gets a `QR-` reference, an

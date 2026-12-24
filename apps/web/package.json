@@ -17,6 +17,7 @@
     "admin:create": "node --env-file-if-exists=.env scripts/create-admin.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.3",
     "drizzle-orm": "^0.45.4",
     "leaflet": "^1.9.4",

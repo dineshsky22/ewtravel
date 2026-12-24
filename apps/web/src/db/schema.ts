@@ -530,3 +530,14 @@ export const embassies = pgTable("embassies", {
   index().on(t.countryCode),
   check("embassies_verified_check", sql`not ${t.isPublished} or (${t.sourceName} is not null and ${t.sourceUrl} is not null and ${t.verifiedOn} is not null)`),
 ]);
+
+// ---------- AI travel assistant ----------
+
+/** One row per question, to limit how often one address can ask. Conversations themselves are not stored. */
+export const assistantRequests = pgTable("assistant_requests", {
+  id: id(),
+  ip: inet(),
+  userId: uuid().references(() => users.id),
+  provider: text().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.ip, t.createdAt)]);

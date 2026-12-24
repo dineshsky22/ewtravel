@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...SEARCH_TABS.map((t) => ({ url: `${base}/${t.key}` })),
     { url: `${base}/corporate` },
     { url: `${base}/sos` },
+    { url: `${base}/assistant` },
     { url: `${base}/articles` },
     ...products.map((p) => ({ url: `${base}/products/${p.slug}`, lastModified: p.updatedAt })),
     ...articles.map((a) => ({ url: `${base}/articles/${a.slug}`, lastModified: a.updatedAt })),

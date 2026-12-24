@@ -64,6 +64,13 @@
       "when": 1798092091534,
       "tag": "0008_sos",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798093217358,
+      "tag": "0009_assistant",
+      "breakpoints": true
     }
   ]
 }
