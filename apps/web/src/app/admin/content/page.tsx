@@ -17,6 +17,9 @@ function state(item: ContentItem, now: Date) {
   return item.expiresAt ? `Live until ${dateTimeMY(item.expiresAt)}` : "Live";
 }
 
+// Banners, testimonials and articles are not shown on the website, so staff do not add them.
+const HIDDEN_KINDS: ContentKind[] = ["banner", "testimonial", "article"];
+
 export default async function ContentPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const actor = await requireStaff("content.manage");
   const params = await searchParams;
@@ -32,7 +35,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
         <Link href="/admin/content/settings" className={button}>Texts, sections, social, SEO and analytics</Link>
       </div>
       {params.saved ? <FormMessage success="Saved." /> : null}
-      {(Object.entries(CONTENT_KINDS) as [ContentKind, (typeof CONTENT_KINDS)[ContentKind]][]).filter(([kind]) => kind !== "banner").map(([kind, info]) => (
+      {(Object.entries(CONTENT_KINDS) as [ContentKind, (typeof CONTENT_KINDS)[ContentKind]][]).filter(([kind]) => !HIDDEN_KINDS.includes(kind)).map(([kind, info]) => (
         <section key={kind}>
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-lg font-semibold">{info.label}</h2>

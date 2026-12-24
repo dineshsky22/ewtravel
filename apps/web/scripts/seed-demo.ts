@@ -242,6 +242,9 @@ const IN_60_DAYS = new Date(Date.now() + 60 * 86_400_000);
 const OFFERS = [
   { photo: "maldives", en: "Honeymoon in the Maldives", ms: "Bulan madu di Maldives", summaryEn: "A free sunset cruise and beach dinner on every villa booking.", summaryMs: "Pelayaran matahari terbenam dan makan malam percuma untuk setiap tempahan vila.", link: "/products/maldives-overwater-escape" },
   { photo: "kyoto", en: "Japan early-bird deposit", ms: "Deposit awal Jepun", summaryEn: "Hold your Japan trip with a 25% deposit and pay the rest later.", summaryMs: "Tempah percutian Jepun dengan deposit 25% dan bayar baki kemudian.", link: "/products/tokyo-kyoto-discovery" },
+  { photo: "singapore", en: "Singapore weekend for two", ms: "Hujung minggu Singapura untuk dua", summaryEn: "Two nights at Marina Bay with a free Sentosa day pass.", summaryMs: "Dua malam di Marina Bay dengan pas sehari Sentosa percuma.", link: "/products/singapore-city-break" },
+  { photo: "phuket", en: "Phuket beach break", ms: "Percutian pantai Phuket", summaryEn: "Save RM300 per couple on Phi Phi island stays this season.", summaryMs: "Jimat RM300 bagi setiap pasangan untuk penginapan pulau Phi Phi musim ini.", link: "/products/phuket-phi-phi-getaway" },
+  { photo: "seoul", en: "Korea in autumn", ms: "Korea pada musim luruh", summaryEn: "Autumn colours in Seoul and Nami Island with a Muslim-friendly guide.", summaryMs: "Warna musim luruh di Seoul dan Pulau Nami dengan pemandu mesra Muslim.", link: "/products/seoul-autumn-colours" },
   { photo: "langkawi", en: "School holidays in Langkawi", ms: "Cuti sekolah di Langkawi", summaryEn: "Family rooms, island hopping and a kids' club in one package.", summaryMs: "Bilik keluarga, lawatan pulau dan kelab kanak-kanak dalam satu pakej.", link: "/products/langkawi-family-fun" },
 ];
 // Sample reviews for the demo site only, named as samples so nobody takes them for real customers.
@@ -380,15 +383,18 @@ try {
       console.log(`Added destination: ${d.en}`);
     }
   }
-  // Homepage offers, sample reviews and articles, each only when there are none of that kind yet.
-  const none = async (kind: "offer" | "testimonial" | "article") =>
+  // Sample reviews and articles, each only when there are none of that kind yet. The homepage does not show them.
+  const none = async (kind: "testimonial" | "article") =>
     !(await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.kind, kind)).limit(1)).length;
-  if (await none("offer")) {
+  // Each demo offer is added once, so offers added by staff stay and are not repeated.
+  {
     for (const [position, o] of OFFERS.entries()) {
+      const [had] = await db.select({ id: contentItems.id }).from(contentItems).where(and(eq(contentItems.kind, "offer"), eq(contentItems.titleEn, o.en))).limit(1);
+      if (had) continue;
       const id = randomUUID();
       await db.insert(contentItems).values({ id, kind: "offer", status: "published", titleEn: o.en, titleMs: o.ms, summaryEn: o.summaryEn, summaryMs: o.summaryMs, linkUrl: o.link, position, expiresAt: IN_60_DAYS, imageFileId: await storePhoto(o.photo, id) });
+      console.log(`Added offer: ${o.en}`);
     }
-    console.log("Added homepage offers");
   }
   if (await none("testimonial")) {
     await db.insert(contentItems).values(TESTIMONIALS.map((t, position) => ({ kind: "testimonial" as const, status: "published" as const, titleEn: t.en, summaryEn: t.summaryEn, position })));

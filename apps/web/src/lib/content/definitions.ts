@@ -17,7 +17,6 @@ export const TEXTS = {
   destinationsTitle: { label: "Destinations: heading", en: "Popular destinations", ms: "Destinasi popular" },
   offersTitle: { label: "Offers: heading", en: "Offers", ms: "Tawaran" },
   reasonsTitle: { label: "Why book with us: heading", en: "Why book with EW Travel", ms: "Mengapa menempah dengan EW Travel" },
-  testimonialsTitle: { label: "Testimonials: heading", en: "What our travellers say", ms: "Kata pelancong kami" },
   articlesTitle: { label: "Travel articles: heading", en: "Travel articles", ms: "Artikel pelancongan" },
   signupTitle: { label: "Sign up: heading", en: "Create a free account", ms: "Buka akaun percuma" },
   signupText: { label: "Sign up: text", en: "Save time at checkout and keep all your trips together.", ms: "Jimat masa semasa membayar dan simpan semua perjalanan anda di satu tempat." },
@@ -33,8 +32,6 @@ export const SECTIONS = [
   { key: "featured", label: "Featured products" },
   { key: "destinations", label: "Destinations" },
   { key: "reasons", label: "Why book with us" },
-  { key: "testimonials", label: "Testimonials" },
-  { key: "articles", label: "Travel articles" },
   { key: "signup", label: "Sign up" },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]["key"];

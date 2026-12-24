@@ -57,10 +57,10 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
     ),
     offers: items.offer.length ? (
       <Grid cols="lg:grid-cols-3">
-        {items.offer.map((i) => (
+        {items.offer.map((i, n) => (
           <li key={i.id}>
             <PhotoCard
-              href={i.linkUrl} image={imageUrl(i.imageFileId)} title={title(i)} text={summary(i)}
+              href={i.linkUrl} image={imageUrl(i.imageFileId) ?? OFFER_PHOTOS[n % OFFER_PHOTOS.length]!} title={title(i)} text={summary(i)}
               note={i.expiresAt ? t("Until {date}", { date: i.expiresAt.toLocaleDateString(locale === "ms" ? "ms-MY" : "en-MY", { dateStyle: "medium", timeZone: "Asia/Kuala_Lumpur" }) }) : undefined}
             />
           </li>
@@ -85,26 +85,6 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
             <h3 className="mt-4 text-lg font-semibold text-white">{title(i)}</h3>
             <p className="mt-2 leading-relaxed text-slate-300">{summary(i)}</p>
           </li>
-        ))}
-      </Grid>
-    ) : null,
-    testimonials: items.testimonial.length ? (
-      <Grid cols="lg:grid-cols-3">
-        {items.testimonial.map((i) => (
-          <li key={i.id} className="rounded-3xl bg-white p-8 shadow-lg shadow-slate-900/5 ring-1 ring-slate-200">
-            <figure>
-              <span aria-hidden="true" className="block font-display text-6xl leading-none text-orange-300">“</span>
-              <blockquote className="-mt-2 text-lg leading-relaxed text-slate-700">{summary(i)}</blockquote>
-              <figcaption className="mt-5 border-t border-slate-100 pt-4 font-semibold text-sky-950">{title(i)}</figcaption>
-            </figure>
-          </li>
-        ))}
-      </Grid>
-    ) : null,
-    articles: items.article.length ? (
-      <Grid cols="lg:grid-cols-3">
-        {items.article.map((i) => (
-          <li key={i.id}><PhotoCard href={`/articles/${i.slug}`} image={imageUrl(i.imageFileId)} title={title(i)} text={summary(i)} note={t("Read more")} /></li>
         ))}
       </Grid>
     ) : null,
@@ -207,6 +187,9 @@ function Destination({ href, image, title, text }: { href: string | null; image:
   const style = "group relative flex h-full flex-col justify-end overflow-hidden rounded-3xl bg-gradient-to-br from-sky-800 to-sky-950 p-4 text-white shadow-lg sm:p-5 shadow-slate-900/10";
   return href ? <Link href={href} className={style}>{inside}</Link> : <div className={style}>{inside}</div>;
 }
+
+/** Photos for offers that staff saved without one, so no offer shows an empty card. */
+const OFFER_PHOTOS = ["/images/beach.jpg", "/images/resort.jpg", "/images/sunset.jpg", "/images/islands.jpg", "/images/pool.jpg", "/images/city.jpg"];
 
 function Grid({ cols, children }: { cols: string; children: React.ReactNode }) {
   return <ul className={`mt-10 grid gap-6 sm:grid-cols-2 ${cols}`}>{children}</ul>;
