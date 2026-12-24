@@ -27,7 +27,13 @@
       "expo-router",
       "expo-secure-store",
       "expo-font",
-      "expo-splash-screen"
+      "expo-splash-screen",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "EW Travel uses your location only to show the emergency numbers for the country you are in."
+        }
+      ]
     ],
     "scheme": "ewtravel"
   }

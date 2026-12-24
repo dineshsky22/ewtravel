@@ -6,7 +6,7 @@ import { colors, font } from "@/theme";
 const TABS: [name: string, title: string, icon: IconName, active: IconName][] = [
   ["index", "Explore", "compass-outline", "compass"],
   ["trips", "Trips", "airplane-outline", "airplane"],
-  ["sos", "SOS", "shield-checkmark-outline", "shield-checkmark"],
+  ["sos", "SOS", "alert-circle-outline", "alert-circle"],
   ["profile", "Profile", "person-circle-outline", "person-circle"],
 ];
 
@@ -25,7 +25,7 @@ export default function TabsLayout() {
       }}
     >
       {TABS.map(([name, title, icon, active]) => (
-        <Tabs.Screen key={name} name={name} options={{ title, tabBarIcon: ({ color, focused }) => <Icon name={focused ? active : icon} size={24} color={String(color)} /> }} />
+        <Tabs.Screen key={name} name={name} options={{ title, ...(name === "sos" ? { tabBarActiveTintColor: "#DC2626", tabBarInactiveTintColor: "#DC2626" } : {}), tabBarIcon: ({ color, focused }) => <Icon name={focused ? active : icon} size={24} color={String(color)} /> }} />
       ))}
     </Tabs>
   );

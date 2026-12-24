@@ -55,4 +55,4 @@ export type HotelHit = {
   hotel: { id: string; name: string; stars: number; rating: number; reviews: number; city: string; country: string; area: string; distanceKm: number; amenities: string[]; currency: string };
   stay: { total: number; atHotel: number; rooms: { code: string; name: string; total: number }[] };
 };
-export type Booking = { reference: string; status: string; paymentStatus: string; title: string; totalAmount: number; currency: string; startsAt: string | null; createdAt: string };
+export type Booking = { reference: string; status: string; paymentStatus: string; title: string; totalAmount: number; currency: string; startsAt: string | null; createdAt: string; countryCode: string | null };

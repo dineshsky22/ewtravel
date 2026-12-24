@@ -24,10 +24,13 @@ What is in this base app:
 - Explore: services, trending destinations, corporate and SOS entry points.
 - Flights: airport search, dates, travellers and cabin; results with sorting and fares.
 - Hotels: destination, dates, one room with child ages; results with the full stay price.
-- Trips: the signed-in customer's bookings (`GET /api/v1/bookings`).
+- Trips: the signed-in customer's bookings (`GET /api/v1/bookings`), each with a link to the SOS numbers for its country.
+- SOS: open without logging in. The checked numbers from `GET /api/v1/sos` are saved on the phone at every start with
+  signal, so they show in flight mode. The country comes from the trip, the phone's location (optional) or a search.
+  Tapping a number opens the phone's dialler. EW Travel support is shown apart from the official services.
 - Profile: log in and out. The session token is kept in the phone's secure storage.
 
-Booking, payment and documents open on the website for now. Holiday packages, activities, transfers and SOS show a
+Booking, payment and documents open on the website for now. Holiday packages, activities and transfers show a
 coming-soon screen. The app has its own `node_modules` and lockfile and is not an npm workspace, because Expo pins
 its own React version.
 

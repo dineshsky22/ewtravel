@@ -17,3 +17,10 @@ export const COUNTRIES: readonly (readonly [string, string])[] = [
 ];
 
 export const isCountry = (code: string) => CODES.includes(code);
+
+/** The ISO code for an English country name, or for the last part of "City, Country". Null when unknown. */
+export function countryCodeOf(place: string | null | undefined): string | null {
+  const name = place?.split(",").pop()?.trim().toLowerCase();
+  if (!name) return null;
+  return COUNTRIES.find(([, n]) => n.toLowerCase() === name)?.[0] ?? null;
+}

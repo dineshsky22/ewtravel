@@ -48,7 +48,7 @@ export default async function SosPage({ searchParams }: { searchParams: Promise<
               <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                 {chosen.contacts.map((n) => (
                   <li key={`${n.service}-${n.number}`} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4">
-                    <span className="text-sm font-medium text-slate-600">{t(SERVICE_TEXT[n.service] ?? n.label)}{n.label !== SERVICE_TEXT[n.service] ? ` · ${n.label}` : ""}</span>
+                    <span className="text-sm font-medium text-slate-600">{t(SERVICE_TEXT[n.service] ?? n.label)}{!(SERVICE_TEXT[n.service] ?? "").toLowerCase().includes(n.label.toLowerCase()) ? ` · ${n.label}` : ""}</span>
                     <a href={`tel:${dialString(n.number)}`} className="flex items-center justify-between rounded-md bg-red-600 px-4 py-3 text-2xl font-bold text-white hover:bg-red-700">
                       {n.number}<span className="text-base font-semibold">{t("Call")}</span>
                     </a>
