@@ -70,9 +70,19 @@
 @keyframes hero-spin {
   to { transform: rotate(360deg); }
 }
+@keyframes hero-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes hero-aurora {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-6%, 8%) scale(1.15); }
+}
 .hero-cloud { animation: hero-drift 45s linear infinite; }
+.hero-bob { animation: hero-bob 6s ease-in-out infinite; }
+.hero-aurora { animation: hero-aurora 16s ease-in-out infinite; }
 .hero-orbit { transform-box: view-box; transform-origin: 540px 290px; animation: hero-spin 80s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise, .hero-cloud, .hero-orbit { animation: none; }
+  .animate-rise, .hero-cloud, .hero-orbit, .hero-bob, .hero-aurora { animation: none; }
 }

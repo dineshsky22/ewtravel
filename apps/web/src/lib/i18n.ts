@@ -490,4 +490,9 @@ export const MS: Record<string, string> = {
   "Plan 3 days in Bali": "Rancang 3 hari di Bali",
   "Ideas for a family holiday in Malaysia": "Idea percutian keluarga di Malaysia",
   "5 days in Japan on RM 6000": "5 hari di Japan dengan RM 6000",
+  "Featured escape": "Percutian pilihan",
+  "SOS numbers for every trip": "Nombor SOS untuk setiap perjalanan",
+  "Secure payment": "Pembayaran selamat",
+  "Card, FPX and GrabPay": "Kad, FPX dan GrabPay",
+  "Deposits on holidays": "Deposit untuk percutian",
 };

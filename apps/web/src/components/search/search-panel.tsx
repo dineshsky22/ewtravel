@@ -10,6 +10,15 @@ import {
   addDays, CABINS, checkSearch, hotelRooms, legSuffix, MAX_DAYS_AHEAD, MAX_LEGS, MAX_ROOMS, ROOM_LIMITS, SEARCH_TABS, type RoomRequest, type Errors, type Params, type SearchTab,
 } from "@/lib/search";
 
+// Same drawings as the homepage tiles.
+const TAB_ICONS: Record<SearchTab, string> = {
+  flights: "M2 16l20-6-20-6 3 6-3 6zm3-6h9",
+  hotels: "M3 20V6h11v14M14 10h7v10M6 9h2M6 13h2M10 9h1M10 13h1M17 13h1M17 16h1M2 20h20",
+  packages: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+  activities: "M12 3l2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.6 6.7 19.4l1.1-6L3.4 9.3l6-.8z",
+  transport: "M4 16V8a3 3 0 013-3h10a3 3 0 013 3v8M4 16h16v3H4zM7 19v2M17 19v2M4 11h16",
+};
+
 type Props = {
   today: string;
   locale: Locale;
@@ -53,7 +62,8 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
   return (
     <div className="rounded-3xl bg-white text-slate-900 shadow-2xl shadow-sky-950/25 ring-1 ring-white/60">
       {single ? null : (
-        <div role="tablist" aria-label={t9n("What do you want to book?")} className="flex gap-1 overflow-x-auto [scrollbar-width:none] border-b border-slate-100 px-3 pt-3 sm:px-5">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-3 py-3 sm:px-5">
+          <div role="tablist" aria-label={t9n("What do you want to book?")} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
           {tabs.map((t, i) => (
             <button
               key={t.key}
@@ -66,11 +76,17 @@ export function SearchPanel({ today, locale, initialTab = "flights", initialValu
               tabIndex={tab === t.key ? 0 : -1}
               onClick={() => setTab(t.key)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className="relative shrink-0 rounded-t-xl px-4 py-3 text-sm font-semibold text-slate-500 transition-colors after:absolute after:inset-x-4 after:bottom-0 after:h-0.5 after:rounded-full after:bg-orange-400 after:opacity-0 hover:text-sky-900 aria-selected:text-sky-900 aria-selected:after:opacity-100"
+              className="flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-slate-500 transition-all hover:bg-slate-100 hover:text-sky-900 aria-selected:bg-sky-900 aria-selected:text-white aria-selected:shadow-md aria-selected:shadow-sky-900/20"
             >
+              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d={TAB_ICONS[t.key]} /></svg>
               {t9n(t.label)}
             </button>
           ))}
+          </div>
+          <p className="hidden shrink-0 items-center gap-2 text-xs font-medium text-slate-500 lg:flex">
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 text-emerald-600" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="M9 12l2 2 4-4" /></svg>
+            {t9n("Secure payment")} · {t9n("Card, FPX and GrabPay")}
+          </p>
         </div>
       )}
       {tabs.map((t) => {

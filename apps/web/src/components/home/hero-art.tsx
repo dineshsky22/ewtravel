@@ -25,7 +25,9 @@ export function HeroArt() {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_35%,var(--color-sky-700)_0%,var(--color-sky-900)_40%,var(--color-sky-950)_75%)]" />
-      <div className="absolute right-[12%] top-[8%] h-72 w-72 rounded-full bg-orange-400/20 blur-3xl" />
+      <div className="hero-aurora absolute right-[10%] top-[4%] h-80 w-80 rounded-full bg-orange-400/25 blur-3xl" />
+      <div className="hero-aurora absolute -left-24 bottom-[10%] h-96 w-96 rounded-full bg-teal-400/10 blur-3xl [animation-delay:-8s]" />
+      <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_at_30%_40%,black,transparent_75%)]" />
       <div className="hero-cloud absolute left-[-20%] top-[14%] h-16 w-80 rounded-full bg-white/[0.06] blur-2xl" />
       <div className="hero-cloud absolute left-[-30%] top-[46%] h-20 w-[28rem] rounded-full bg-white/[0.05] blur-2xl [animation-delay:-18s] [animation-duration:60s]" />
       <div className="hero-cloud absolute left-[-25%] top-[70%] h-12 w-72 rounded-full bg-white/[0.06] blur-2xl [animation-delay:-35s]" />

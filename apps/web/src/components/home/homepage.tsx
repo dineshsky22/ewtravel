@@ -7,6 +7,7 @@ import type { SectionKey, TextKey } from "@/lib/content/definitions";
 import { homepageItems, listProducts, type ContentItem } from "@/lib/content/items";
 import { getSettings, textReader } from "@/lib/content/settings";
 import { makeT, pick } from "@/lib/i18n";
+import { formatMoney } from "@/lib/money";
 import { getLocale } from "@/lib/locale";
 import { SEARCH_TABS, todayMY } from "@/lib/search";
 import { BannerCarousel } from "./banner-carousel";
@@ -26,9 +27,10 @@ const TILE_PHOTOS: Record<string, string> = {
 
 export async function Homepage({ preview = false, at }: { preview?: boolean; at?: Date }) {
   const [locale, settings, items, featured] = await Promise.all([
-    getLocale(), getSettings(), homepageItems(preview, at), listProducts({ featured: true, limit: 8 }),
+    getLocale(), getSettings(), homepageItems(preview, at), listProducts({ featured: true, limit: 6 }),
   ]);
   const t = makeT(locale);
+  const spotlight = featured.find((p) => p.type === "package" && p.imageFileId) ?? featured.find((p) => p.imageFileId) ?? featured[0];
   const text = textReader(settings, locale);
   const title = (i: ContentItem) => pick(locale, i.titleEn, i.titleMs);
   const summary = (i: ContentItem) => pick(locale, i.summaryEn, i.summaryMs);
@@ -130,13 +132,33 @@ export async function Homepage({ preview = false, at }: { preview?: boolean; at?
         // The welcome and the search form fit on one screen together, over the moving globe.
         <section className="relative isolate text-white">
           <HeroArt />
-          <div className="mx-auto flex max-w-7xl flex-col justify-center gap-7 px-4 py-10 sm:px-6 lg:min-h-[calc(100dvh-4.5rem)] lg:py-8">
-            <div>
-              <p className="flex animate-rise items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-orange-300">
-                <span aria-hidden="true" className="h-px w-10 bg-orange-300" />East West Travel
-              </p>
-              <h1 className="mt-4 max-w-5xl animate-rise text-4xl font-semibold leading-[1.1] [animation-delay:120ms] sm:text-5xl lg:text-6xl">{text("heroTitle")}</h1>
-              <p className="mt-4 max-w-2xl animate-rise text-lg leading-relaxed text-white/80 [animation-delay:240ms]">{text("heroText")}</p>
+          <div className="mx-auto flex max-w-7xl flex-col justify-center gap-6 px-4 py-10 sm:px-6 lg:min-h-[calc(100dvh-4.5rem)] lg:py-8">
+            <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+              <div>
+                <p className="flex animate-rise items-center gap-3 text-xs font-semibold uppercase tracking-[0.3em] text-orange-300">
+                  <span aria-hidden="true" className="h-px w-10 bg-orange-300" />East West Travel
+                </p>
+                <h1 className="mt-4 max-w-3xl animate-rise bg-gradient-to-r from-white via-white to-orange-200 bg-clip-text pb-1 text-4xl font-semibold leading-[1.08] text-transparent [animation-delay:120ms] sm:text-5xl lg:text-[3.4rem]">{text("heroTitle")}</h1>
+                <p className="mt-4 max-w-2xl animate-rise text-lg leading-relaxed text-white/75 [animation-delay:240ms]">{text("heroText")}</p>
+              </div>
+              {spotlight ? (
+                <div aria-hidden="true" className="relative hidden h-44 lg:block">
+                  <Link href={`/products/${spotlight.slug}`} tabIndex={-1} className="hero-bob absolute right-0 top-0 flex w-[22rem] items-center gap-4 rounded-2xl border border-white/15 bg-white/10 p-3 pr-5 shadow-2xl shadow-black/30 backdrop-blur-xl transition-colors hover:bg-white/15">
+                    <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-sky-800">
+                      {spotlight.imageFileId ? <Image src={imageUrl(spotlight.imageFileId)!} alt="" fill sizes="80px" className="object-cover" /> : null}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-orange-300">{t("Featured escape")}</span>
+                      <span className="mt-1 line-clamp-2 block text-sm font-semibold leading-snug">{pick(locale, spotlight.en?.title ?? "", spotlight.ms?.title ?? null)}</span>
+                      {spotlight.priceFrom !== null ? <span className="mt-1 block text-sm text-orange-200">{t("From {price}", { price: formatMoney(spotlight.priceFrom, spotlight.currency) })}</span> : null}
+                    </span>
+                  </Link>
+                  <Link href="/sos" tabIndex={-1} className="hero-bob absolute bottom-0 right-16 flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 py-2 pl-3 pr-4 text-sm font-medium shadow-xl shadow-black/20 backdrop-blur-xl [animation-delay:-3s]">
+                    <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 motion-safe:animate-ping" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-500" /></span>
+                    {t("SOS numbers for every trip")}
+                  </Link>
+                </div>
+              ) : null}
             </div>
             <div className="animate-rise [animation-delay:360ms]">
               <SearchPanel today={todayMY()} locale={locale} />

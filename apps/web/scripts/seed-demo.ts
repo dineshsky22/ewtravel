@@ -126,13 +126,136 @@ const PACKAGES = [
       exclusions: ["Flights", "Porter fees", "Meals in Kota Kinabalu"],
     },
   },
+  {
+    slug: "maldives-overwater-escape", mode: "book_now" as const, featured: true,
+    en: { title: "Maldives Overwater Escape, 5 days 4 nights", summary: "An overwater villa, reef snorkelling and sunset dinners on the sand.", description: `Our honeymoon favourite: a villa over the lagoon, a seaplane view and nothing to do but rest.\n\n${SAMPLE}` },
+    ms: { title: "Percutian Atas Air Maldives, 5 hari 4 malam", summary: "Vila atas air, snorkel terumbu karang dan makan malam di pantai." },
+    details: {
+      category: "honeymoon", destination: "Maldives", days: 5, nights: 4, unit: "person", depositPercent: 30, balanceDaysBefore: 30,
+      itinerary: [
+        { title: "Day 1: Arrive in Malé", text: "Speedboat transfer to the resort and welcome drink." },
+        { title: "Day 2: Reef day", text: "Guided snorkelling on the house reef, then a spa hour." },
+        { title: "Day 3: Sandbank picnic", text: "Boat to a private sandbank for lunch and swimming." },
+        { title: "Day 4: Sunset cruise", text: "Dolphin-watching cruise and a dinner on the beach." },
+        { title: "Day 5: Depart", text: "Breakfast in the villa and transfer to Malé." },
+      ],
+      inclusions: ["4 nights in an overwater villa", "Half board", "Speedboat transfers", "Sunset dolphin cruise", "Beach dinner for two"],
+      exclusions: ["Flights", "Green tax", "Travel insurance"],
+      priceTypes: [{ key: "adult-twin-sharing", label: "Adult, twin sharing", amount: 689000 }, { key: "single-room", label: "Adult, single villa", amount: 1129000 }],
+      cancellationPolicy: "Free cancellation up to 45 days before departure. After that the deposit is not refunded.",
+    },
+  },
+  {
+    slug: "singapore-city-break", mode: "book_now" as const, featured: true,
+    en: { title: "Singapore City Break, 3 days 2 nights", summary: "Marina Bay, Gardens by the Bay and Sentosa, a short trip from KL.", description: `Easy weekend fun for couples and families, with the city's best sights in one plan.\n\n${SAMPLE}` },
+    ms: { title: "Percutian Bandar Singapura, 3 hari 2 malam", summary: "Marina Bay, Gardens by the Bay dan Sentosa, dekat dari KL." },
+    details: {
+      category: "city", destination: "Singapore", days: 3, nights: 2, unit: "person", depositPercent: 20, balanceDaysBefore: 14,
+      itinerary: [
+        { title: "Day 1: Marina Bay", text: "Check in, then the Gardens by the Bay light show in the evening." },
+        { title: "Day 2: Sentosa", text: "A full day on Sentosa island with cable car tickets." },
+        { title: "Day 3: Depart", text: "Breakfast and free time for shopping on Orchard Road." },
+      ],
+      inclusions: ["2 nights in a 4-star hotel", "Daily breakfast", "Gardens by the Bay tickets", "Sentosa cable car"],
+      exclusions: ["Bus or flight to Singapore", "Meals not listed"],
+      priceTypes: [{ key: "adult-twin-sharing", label: "Adult, twin sharing", amount: 129000 }, { key: "child-with-bed", label: "Child 2 to 11, with bed", amount: 89000 }],
+      cancellationPolicy: "Free cancellation up to 14 days before departure.",
+    },
+  },
+  {
+    slug: "phuket-phi-phi-getaway", mode: "book_now" as const, featured: true,
+    en: { title: "Phuket and Phi Phi Getaway, 4 days 3 nights", summary: "Turquoise bays, a Phi Phi island tour and Patong nights.", description: `Island hopping by speedboat with time to relax at a beach resort.\n\n${SAMPLE}` },
+    ms: { title: "Percutian Phuket dan Phi Phi, 4 hari 3 malam", summary: "Teluk biru, lawatan pulau Phi Phi dan malam di Patong." },
+    details: {
+      category: "beach", destination: "Phuket, Thailand", days: 4, nights: 3, unit: "person", depositPercent: 25, balanceDaysBefore: 21,
+      itinerary: [
+        { title: "Day 1: Arrive in Phuket", text: "Airport pick-up and check in at Patong Beach." },
+        { title: "Day 2: Phi Phi islands", text: "Speedboat to Maya Bay, Pileh Lagoon and Monkey Beach, with lunch." },
+        { title: "Day 3: Old Town and sunset", text: "Phuket Old Town walk and sunset at Promthep Cape." },
+        { title: "Day 4: Depart", text: "Breakfast and airport transfer." },
+      ],
+      inclusions: ["3 nights at a beach resort", "Daily breakfast", "Phi Phi speedboat tour", "Airport transfers"],
+      exclusions: ["Flights", "National park fees"],
+      priceTypes: [{ key: "adult-twin-sharing", label: "Adult, twin sharing", amount: 159000 }, { key: "child-with-bed", label: "Child 2 to 11, with bed", amount: 119000 }],
+      cancellationPolicy: "Free cancellation up to 21 days before departure.",
+    },
+  },
+  {
+    slug: "seoul-autumn-colours", mode: "book_now" as const, featured: false,
+    en: { title: "Seoul Autumn Colours, 6 days 5 nights", summary: "Palaces, Nami Island and Korean food streets in the autumn leaves.", description: `Seoul at its prettiest, with a Muslim-friendly food guide.\n\n${SAMPLE}` },
+    ms: { title: "Warna Musim Luruh Seoul, 6 hari 5 malam", summary: "Istana, Pulau Nami dan jalan makanan Korea pada musim luruh." },
+    details: {
+      category: "city", destination: "Seoul, South Korea", days: 6, nights: 5, unit: "person", depositPercent: 25, balanceDaysBefore: 30,
+      itinerary: [
+        { title: "Day 1: Arrive in Seoul", text: "Transfer to Myeongdong and an evening food walk." },
+        { title: "Day 2: Palaces", text: "Gyeongbokgung palace in hanbok, then Bukchon village." },
+        { title: "Day 3: Nami Island", text: "A day trip to Nami Island and the Garden of Morning Calm." },
+        { title: "Day 4: Free day", text: "Shopping in Hongdae or a K-pop dance class." },
+        { title: "Day 5: N Seoul Tower", text: "Cable car to the tower and a farewell dinner." },
+        { title: "Day 6: Depart", text: "Transfer to Incheon airport." },
+      ],
+      inclusions: ["5 nights in a city hotel", "Daily breakfast", "Nami Island tour", "Hanbok rental", "Airport transfers"],
+      exclusions: ["Flights", "Lunches and dinners not listed"],
+      priceTypes: [{ key: "adult-twin-sharing", label: "Adult, twin sharing", amount: 459000 }],
+      cancellationPolicy: "Free cancellation up to 30 days before departure.",
+    },
+  },
+  {
+    slug: "turkiye-istanbul-cappadocia", mode: "enquire" as const, featured: false,
+    en: { title: "Istanbul and Cappadocia, 8 days 7 nights", summary: "The Blue Mosque, the Bosphorus and a sunrise balloon ride.", description: `Tell us your dates and group size and we plan the trip around you.\n\n${SAMPLE}` },
+    ms: { title: "Istanbul dan Cappadocia, 8 hari 7 malam", summary: "Masjid Biru, Bosphorus dan menaiki belon ketika matahari terbit." },
+    details: {
+      category: "city", destination: "Istanbul and Cappadocia, Türkiye", days: 8, nights: 7, unit: "person",
+      itinerary: [
+        { title: "Days 1 to 3: Istanbul", text: "Blue Mosque, Hagia Sophia, Grand Bazaar and a Bosphorus cruise." },
+        { title: "Day 4: Fly to Cappadocia", text: "Domestic flight and check in at a cave hotel." },
+        { title: "Day 5: Balloon sunrise", text: "Hot air balloon at sunrise, then the Göreme open-air museum." },
+        { title: "Days 6 to 7: Valleys and Konya", text: "Valley walks and a stop in Konya on the way back." },
+        { title: "Day 8: Depart", text: "Transfer to the airport." },
+      ],
+      inclusions: ["7 nights in hotels", "Daily breakfast", "Domestic flight", "Guided tours"],
+      exclusions: ["International flights", "Balloon ride (optional extra)"],
+    },
+  },
 ];
 
 // Demo photos from public/images (see CREDITS.md there), stored like an image a staff member uploads.
 const PHOTOS: Record<string, string> = {
   "bali-island-escape": "bali", "tokyo-kyoto-discovery": "kyoto", "langkawi-family-fun": "langkawi", "umrah-premium-12-days": "makkah",
   "kinabalu-adventure": "kinabalu", "test-langkawi-package": "sunset", "test-klia-transfer": "city", "test-partner-activity": "beach",
+  "maldives-overwater-escape": "maldives", "singapore-city-break": "singapore", "phuket-phi-phi-getaway": "phuket", "seoul-autumn-colours": "seoul",
+  "turkiye-istanbul-cappadocia": "cappadocia", "langkawi-island-hopping": "islands", "kl-city-night-tour": "kl", "bali-rice-terrace-walk": "bali",
+  "langkawi-sunset-cruise": "sunset", "klia-private-transfer": "flight", "kl-genting-day-car": "resort",
 };
+
+/** Activities and transfers EW Travel arranges itself: staff confirm them by hand. */
+const EXTRAS = [
+  { slug: "langkawi-island-hopping", type: "activity" as const, price: 9900, featured: false, en: "Langkawi Island Hopping Tour", ms: "Lawatan Pulau Langkawi", summaryEn: "Pregnant Maiden lake, eagle feeding and a beach stop, half a day.", summaryMs: "Tasik Dayang Bunting, memberi makan helang dan pantai, separuh hari.", details: { unit: "person", inclusions: ["Boat with life jackets", "Hotel pick-up in Cenang", "Lake entry"], cancellationPolicy: "Free cancellation up to 24 hours before." } },
+  { slug: "kl-city-night-tour", type: "activity" as const, price: 12900, featured: false, en: "Kuala Lumpur City Lights Tour", ms: "Lawatan Lampu Bandar Kuala Lumpur", summaryEn: "Petronas Towers, Merdeka Square and a night market dinner.", summaryMs: "Menara Petronas, Dataran Merdeka dan makan malam di pasar malam.", details: { unit: "person", inclusions: ["Guide and air-conditioned van", "Hotel pick-up in KL", "Dinner at a night market"], cancellationPolicy: "Free cancellation up to 24 hours before." } },
+  { slug: "bali-rice-terrace-walk", type: "activity" as const, price: 18900, featured: false, en: "Bali Sunrise and Rice Terrace Walk", ms: "Matahari Terbit dan Sawah Padi Bali", summaryEn: "Sunrise at Tegallalang, a village breakfast and a coffee farm.", summaryMs: "Matahari terbit di Tegallalang, sarapan kampung dan ladang kopi.", details: { unit: "person", inclusions: ["Private driver", "Breakfast", "Entry tickets"], cancellationPolicy: "Free cancellation up to 48 hours before." } },
+  { slug: "langkawi-sunset-cruise", type: "activity" as const, price: 26900, featured: false, en: "Langkawi Sunset Dinner Cruise", ms: "Pelayaran Makan Malam Matahari Terbenam Langkawi", summaryEn: "A catamaran cruise with swimming, a buffet dinner and the sunset.", summaryMs: "Pelayaran katamaran dengan berenang, makan malam bufet dan matahari terbenam.", details: { unit: "person", inclusions: ["3-hour cruise", "Buffet dinner and drinks", "Hotel transfers"], cancellationPolicy: "Free cancellation up to 48 hours before." } },
+  { slug: "klia-private-transfer", type: "transport" as const, price: 9500, featured: false, en: "KLIA Private Airport Transfer", ms: "Pemindahan Lapangan Terbang KLIA Peribadi", summaryEn: "Meet and greet at arrivals and a private car to your KL hotel.", summaryMs: "Disambut di balai ketibaan dan kereta peribadi ke hotel di KL.", details: { unit: "vehicle", inclusions: ["Private car for up to 3 people", "Meet and greet", "60 minutes free waiting"], cancellationPolicy: "Free cancellation up to 24 hours before." } },
+  { slug: "kl-genting-day-car", type: "transport" as const, price: 32000, featured: false, en: "KL to Genting Highlands Day Car", ms: "Kereta Sehari KL ke Genting Highlands", summaryEn: "A car and driver for 10 hours, with a stop at Batu Caves.", summaryMs: "Kereta dan pemandu selama 10 jam, singgah di Batu Caves.", details: { unit: "vehicle", inclusions: ["MPV for up to 6 people", "Driver, fuel and tolls", "Batu Caves stop"], cancellationPolicy: "Free cancellation up to 24 hours before." } },
+];
+
+const IN_60_DAYS = new Date(Date.now() + 60 * 86_400_000);
+const OFFERS = [
+  { photo: "maldives", en: "Honeymoon in the Maldives", ms: "Bulan madu di Maldives", summaryEn: "A free sunset cruise and beach dinner on every villa booking.", summaryMs: "Pelayaran matahari terbenam dan makan malam percuma untuk setiap tempahan vila.", link: "/products/maldives-overwater-escape" },
+  { photo: "kyoto", en: "Japan early-bird deposit", ms: "Deposit awal Jepun", summaryEn: "Hold your Japan trip with a 25% deposit and pay the rest later.", summaryMs: "Tempah percutian Jepun dengan deposit 25% dan bayar baki kemudian.", link: "/products/tokyo-kyoto-discovery" },
+  { photo: "langkawi", en: "School holidays in Langkawi", ms: "Cuti sekolah di Langkawi", summaryEn: "Family rooms, island hopping and a kids' club in one package.", summaryMs: "Bilik keluarga, lawatan pulau dan kelab kanak-kanak dalam satu pakej.", link: "/products/langkawi-family-fun" },
+];
+// Sample reviews for the demo site only, named as samples so nobody takes them for real customers.
+const TESTIMONIALS = [
+  { en: "Sample review: Aisyah, Kuala Lumpur", summaryEn: "Our Bali trip was planned to the minute and the villa was even better than the photos. We paid the deposit online and the rest later." },
+  { en: "Sample review: Daniel, Penang", summaryEn: "The SOS page in the app gave us the right numbers in Japan when we needed a doctor. Very reassuring to have." },
+  { en: "Sample review: Faridah and family, Johor Bahru", summaryEn: "The team arranged our Umrah group of twelve with one contact person for everything. Clear prices and no surprises." },
+];
+const ARTICLES = [
+  { slug: "first-trip-to-japan", photo: "kyoto", en: "Your first trip to Japan: a simple 7-day plan", summaryEn: "Where to stay, how to use the rail pass and what to eat.", bodyEn: "Start in Tokyo for three nights, then take the bullet train to Kyoto.\n\nBuy a prepaid IC card at the airport: it works on trains, buses and in shops.\n\nMany restaurants now show halal or Muslim-friendly signs, and our team can share a list before you fly." },
+  { slug: "packing-list-for-umrah", photo: "makkah", en: "Packing list for Umrah", summaryEn: "What to bring, what to leave at home and how to stay comfortable.", bodyEn: "Pack two sets of ihram for men and light, loose clothes for women.\n\nBring comfortable sandals, a small backpack, unscented toiletries and a refillable bottle.\n\nKeep copies of your passport and visa on your phone and in your bag." },
+  { slug: "langkawi-with-kids", photo: "langkawi", en: "Langkawi with kids: five easy days out", summaryEn: "Cable car, island hopping, beaches and rainy-day ideas.", bodyEn: "Take the SkyCab early in the morning before the queues.\n\nIsland hopping tours last about four hours: bring hats and sunscreen.\n\nOn a rainy day, the Underwater World aquarium in Cenang keeps everyone happy." },
+];
+
 const DESTINATIONS = [
   { photo: "bali", en: "Bali", ms: "Bali", summaryEn: "Rice terraces, temples and beach villas.", summaryMs: "Sawah padi, kuil dan vila pantai.", link: "/products/bali-island-escape" },
   { photo: "kl", en: "Kuala Lumpur", ms: "Kuala Lumpur", summaryEn: "City lights, food and shopping.", summaryMs: "Bandar raya, makanan dan membeli-belah.", link: "/hotels" },
@@ -206,7 +329,7 @@ try {
     let [supplier] = await db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.name, d.supplier.name));
     supplier ??= (await db.insert(suppliers).values({ ...d.supplier, productTypes: [d.type] }).returning({ id: suppliers.id }))[0];
     const [product] = await db.insert(products)
-      .values({ slug: d.slug, type: d.type, status: "published", supplierId: supplier!.id, priceFrom: d.price, details: d.details, isFeatured: true })
+      .values({ slug: d.slug, type: d.type, status: "published", supplierId: supplier!.id, priceFrom: d.price, details: d.details, isFeatured: false })
       .onConflictDoNothing().returning({ id: products.id });
     if (product) {
       await db.insert(productTranslations).values([{ productId: product.id, locale: "en", title: d.en }, { productId: product.id, locale: "ms", title: d.ms }]);
@@ -222,6 +345,17 @@ try {
       countryCode: c.code, service, label, number, note, sourceName, sourceUrl, verifiedOn: CHECKED, isPublished: true, sortOrder: i,
     })));
     console.log(`Added SOS numbers: ${c.code}`);
+  }
+  for (const x of EXTRAS) {
+    const [product] = await db.insert(products)
+      .values({ slug: x.slug, type: x.type, status: "published", bookingMode: "book_now", priceFrom: x.price, details: x.details, isFeatured: x.featured })
+      .onConflictDoNothing().returning({ id: products.id });
+    if (!product) continue;
+    await db.insert(productTranslations).values([
+      { productId: product.id, locale: "en", title: x.en, summary: x.summaryEn, description: `${x.summaryEn}\n\n${SAMPLE}` },
+      { productId: product.id, locale: "ms", title: x.ms, summary: x.summaryMs },
+    ]);
+    console.log(`Added: ${x.slug}`);
   }
   // Photos only for demo products that have none, so a photo chosen by staff is kept.
   for (const [slug, photo] of Object.entries(PHOTOS)) {
@@ -241,6 +375,27 @@ try {
       });
     }
     console.log("Added homepage destinations");
+  }
+  // Homepage offers, sample reviews and articles, each only when there are none of that kind yet.
+  const none = async (kind: "offer" | "testimonial" | "article") =>
+    !(await db.select({ id: contentItems.id }).from(contentItems).where(eq(contentItems.kind, kind)).limit(1)).length;
+  if (await none("offer")) {
+    for (const [position, o] of OFFERS.entries()) {
+      const id = randomUUID();
+      await db.insert(contentItems).values({ id, kind: "offer", status: "published", titleEn: o.en, titleMs: o.ms, summaryEn: o.summaryEn, summaryMs: o.summaryMs, linkUrl: o.link, position, expiresAt: IN_60_DAYS, imageFileId: await storePhoto(o.photo, id) });
+    }
+    console.log("Added homepage offers");
+  }
+  if (await none("testimonial")) {
+    await db.insert(contentItems).values(TESTIMONIALS.map((t, position) => ({ kind: "testimonial" as const, status: "published" as const, titleEn: t.en, summaryEn: t.summaryEn, position })));
+    console.log("Added sample reviews");
+  }
+  if (await none("article")) {
+    for (const [position, a] of ARTICLES.entries()) {
+      const id = randomUUID();
+      await db.insert(contentItems).values({ id, kind: "article", status: "published", slug: a.slug, titleEn: a.en, summaryEn: a.summaryEn, bodyEn: a.bodyEn, position, publishAt: new Date(Date.now() - 86_400_000), imageFileId: await storePhoto(a.photo, id) });
+    }
+    console.log("Added articles");
   }
 } finally {
   await close();

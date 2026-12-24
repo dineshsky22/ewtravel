@@ -17,3 +17,8 @@ Demo photos from Unsplash, free to use under the Unsplash License (https://unspl
 | kyoto.jpg | https://unsplash.com/photos/iP6keZnoUVA |
 | makkah.jpg | https://unsplash.com/photos/VExggm_apD0 |
 | kinabalu.jpg | https://unsplash.com/photos/juFTPN6uv3w |
+| singapore.jpg | https://unsplash.com/photos/3GRENNknIsw |
+| phuket.jpg | https://unsplash.com/photos/BU6lABNbTpA |
+| seoul.jpg | https://unsplash.com/photos/DBGb21xevAA |
+| maldives.jpg | https://unsplash.com/photos/imQcNKOnLTA |
+| cappadocia.jpg | https://unsplash.com/photos/MVcA11vQJz4 |
