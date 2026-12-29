@@ -78,7 +78,7 @@ Limits to build for, from Stripe's documentation on that date:
 | Catalogue | `suppliers`, `products`, `product_translations` |
 | Bookings | `bookings`, `booking_items`, `travellers`, `booking_cases`, `promotions` |
 | Payments | `payments`, `payment_events`, `refunds` |
-| Corporate | `enquiries` |
+| Corporate | `enquiries`, `organisations`, `organisation_members`, `approval_steps`, `travel_requests`, `approvals`, `quotations`, `quotation_versions`, `tenders`, `travel_groups`, `group_members` |
 | Files | `files` |
 | Website content | `content_items`, `site_settings` |
 
@@ -152,11 +152,32 @@ All five modules book through `src/lib/bookings/service.ts`, online and by staff
 | Task | Planned tables |
 | --- | --- |
 | Hotels (staff-managed) | `hotel_rooms`, `hotel_rates` |
-| Corporate accounts and approvals | `organisations`, `organisation_members`, `travel_requests`, `approval_steps`, `approvals` |
-| Quotations | `quotations`, `quotation_versions`, `quotation_lines` (old versions are never overwritten) |
-| RFQ and tenders | `tenders`, `tender_tasks` |
-| Groups and delegations | `travel_groups`, `group_members`, `room_allocations` |
 | Mobile app | `push_devices`, `notifications` |
 
-When corporate tables arrive, `bookings` gains nullable `organisation_id`, `quotation_id` and
-`project_reference` columns.
+## Corporate accounts, approvals and quotations
+
+The code is in `src/lib/corporate`.
+
+- **Organisations** are created by staff. `organisation_members` joins a customer account to one organisation with one or
+  more roles: requester, approver, finance, org_admin. A user belongs to at most one organisation (unique `user_id`).
+- **Approval steps** (`approval_steps`) are the organisation's procedure, in order, each decided by a role. When a
+  request is sent its steps are copied into `travel_requests.steps`, so changing the procedure never changes a request
+  already on its way. No steps means the request is approved when sent.
+- **Travel requests** (`TR-`) move: `pending_approval` → `approved` → `quoted` → `booked`, or `rejected` / `cancelled`.
+  Each decision is a row in `approvals` (unique per request and step, so a step is decided once). The request row is
+  locked while a decision is saved. Nobody decides their own request. Every step keeps its time: `submitted_at`,
+  `approvals.decided_at`, `approved_at`, `quoted_at`, `quotation_versions.sent_at`, `quotations.accepted_at`, `booked_at`.
+- **Quotations** (`QT-`) come from a travel request or an enquiry. Each change is a new row in `quotation_versions` with its
+  lines (`[{ description, quantity, unit_amount }]` in sen) and total; a version is never changed after it is saved,
+  and only its `sent_at` is set when it is sent. The PDF is made from the saved version each time. Organisation members
+  see sent versions only.
+- **Accepting** locks the quotation and, in the same transaction, creates the booking (status pending, one item with
+  the quotation lines in its snapshot) with `bookings.organisation_id`, `quotation_id` and `project_reference`. A second
+  accept returns the same booking.
+- **Tenders** (`TD-`) hold RFQs and tenders with closing time, value, assigned staff, status and result. Their
+  documents are `files` rows with `entity_type` `tender_document`, checked like enquiry documents and downloaded by
+  staff with `corporate.manage` only.
+- **Groups** (`GP-`): `travel_groups` with transfers and itinerary as JSON lists, and `group_members` with the room each
+  person sleeps in (people with the same `room` share it), so one table covers the passenger list and room allocation.
+- Staff need `corporate.manage` (booking staff, admins). Suppliers are managed with `suppliers.manage` (content
+  editors, admins); `suppliers.settings` holds only the adapter name and notes, never keys.

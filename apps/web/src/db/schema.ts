@@ -218,6 +218,10 @@ export const bookings = pgTable("bookings", {
   /** A promotion code used on this booking. `totalAmount` is already after the discount. */
   promotionId: uuid().references(() => promotions.id),
   discountAmount: money().notNull().default(0),
+  /** Corporate bookings: the organisation, the accepted quotation and the organisation's project or budget code. */
+  organisationId: uuid().references((): AnyPgColumn => organisations.id),
+  quotationId: uuid().references((): AnyPgColumn => quotations.id),
+  projectReference: text(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, (t) => [
@@ -443,6 +447,221 @@ export const enquiries = pgTable("enquiries", {
   check("enquiries_package_check", sql`${t.kind} <> 'package' or ${t.productId} is not null`),
   check("enquiries_dates_check", sql`${t.departOn} is null or ${t.returnOn} is null or ${t.returnOn} >= ${t.departOn}`),
 ]);
+
+// ---------- Corporate accounts, approvals and quotations ----------
+
+/** What a person may do inside their organisation. One person can hold several. */
+export const organisationRole = pgEnum("organisation_role", ["requester", "approver", "finance", "org_admin"]);
+
+/** Companies, government bodies and institutions with their own accounts. Staff create them. */
+export const organisations = pgTable("organisations", {
+  id: id(),
+  name: text().notNull(),
+  type: organisationType().notNull(),
+  registrationNumber: text(),
+  address: text(),
+  billingEmail: text(),
+  phone: text(),
+  isActive: boolean().notNull().default(true),
+  createdById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("organisations_name_key").on(sql`lower(${t.name})`)]);
+
+/** A customer account belongs to at most one organisation. */
+export const organisationMembers = pgTable("organisation_members", {
+  organisationId: uuid().notNull().references(() => organisations.id, { onDelete: "cascade" }),
+  userId: uuid().notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  roles: organisationRole().array().notNull(),
+  jobTitle: text(),
+  createdAt: createdAt(),
+}, (t) => [
+  primaryKey({ columns: [t.organisationId, t.userId] }),
+  check("organisation_members_roles_check", sql`cardinality(${t.roles}) > 0`),
+]);
+
+/** The organisation's own approval procedure: step 1 first. Each step is decided by someone with its role. */
+export const approvalSteps = pgTable("approval_steps", {
+  id: id(),
+  organisationId: uuid().notNull().references(() => organisations.id, { onDelete: "cascade" }),
+  position: integer().notNull(),
+  name: text().notNull(),
+  role: organisationRole().notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("approval_steps_position_key").on(t.organisationId, t.position)]);
+
+export const travelRequestStatus = pgEnum("travel_request_status", [
+  "pending_approval", "approved", "rejected", "quoted", "booked", "cancelled",
+]);
+
+/**
+ * A trip an officer asks for. The approval steps are copied in when it is sent, so changing the
+ * organisation's procedure later does not change a request already on its way.
+ */
+export const travelRequests = pgTable("travel_requests", {
+  id: id(),
+  reference: text().notNull().unique(),
+  organisationId: uuid().notNull().references(() => organisations.id),
+  requestedById: uuid().notNull().references(() => users.id),
+  status: travelRequestStatus().notNull().default("pending_approval"),
+  travelType: corporateTravelType().notNull(),
+  purpose: text().notNull(),
+  destination: text().notNull(),
+  departOn: date().notNull(),
+  returnOn: date(),
+  travellers: integer().notNull(),
+  /** The organisation's own budget or project code, printed on the quotation and the booking. */
+  projectReference: text(),
+  budget: money(),
+  details: text().notNull(),
+  /** [{ position, name, role }] as they were when the request was sent. */
+  steps: jsonb().notNull(),
+  /** The next step to decide, counted from 1. Past the last step means fully approved. */
+  currentStep: integer().notNull().default(1),
+  submittedAt: createdAt(),
+  approvedAt: at(),
+  rejectedAt: at(),
+  quotedAt: at(),
+  bookedAt: at(),
+  handledById: uuid().references(() => users.id),
+  submissionKey: uuid().notNull().unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  index().on(t.organisationId, t.createdAt),
+  index().on(t.status),
+  check("travel_requests_travellers_check", sql`${t.travellers} between 1 and 9999`),
+  check("travel_requests_dates_check", sql`${t.returnOn} is null or ${t.returnOn} >= ${t.departOn}`),
+]);
+
+export const approvalDecision = pgEnum("approval_decision", ["approved", "rejected"]);
+
+/** Every decision on a request, with who made it and when. Never changed after it is written. */
+export const approvals = pgTable("approvals", {
+  id: id(),
+  travelRequestId: uuid().notNull().references(() => travelRequests.id, { onDelete: "cascade" }),
+  position: integer().notNull(),
+  stepName: text().notNull(),
+  decision: approvalDecision().notNull(),
+  decidedById: uuid().notNull().references(() => users.id),
+  comment: text(),
+  decidedAt: createdAt(),
+}, (t) => [uniqueIndex("approvals_step_key").on(t.travelRequestId, t.position)]);
+
+export const quotationStatus = pgEnum("quotation_status", ["draft", "sent", "accepted", "declined", "cancelled"]);
+
+/**
+ * A priced offer for a travel request, a quotation request (enquiry) or a tender. Each change is a new row in
+ * `quotation_versions`; earlier versions are kept as they were sent.
+ */
+export const quotations = pgTable("quotations", {
+  id: id(),
+  number: text().notNull().unique(),
+  status: quotationStatus().notNull().default("draft"),
+  organisationId: uuid().references(() => organisations.id),
+  travelRequestId: uuid().references(() => travelRequests.id),
+  enquiryId: uuid().references(() => enquiries.id),
+  contactName: text().notNull(),
+  contactEmail: text().notNull(),
+  latestVersion: integer().notNull().default(0),
+  acceptedVersion: integer(),
+  acceptedAt: at(),
+  /** A customer account when accepted online; null when staff recorded an acceptance by email or letter. */
+  acceptedById: uuid().references(() => users.id),
+  bookingId: uuid().references(() => bookings.id),
+  createdById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.status, t.createdAt), index().on(t.travelRequestId)]);
+
+/** `lines` is [{ description, quantity, unitAmount }] in sen. */
+export const quotationVersions = pgTable("quotation_versions", {
+  id: id(),
+  quotationId: uuid().notNull().references(() => quotations.id, { onDelete: "cascade" }),
+  version: integer().notNull(),
+  title: text().notNull(),
+  lines: jsonb().notNull(),
+  currency: currency(),
+  totalAmount: money().notNull(),
+  validUntil: date().notNull(),
+  notes: text(),
+  createdById: uuid().references(() => users.id),
+  sentAt: at(),
+  createdAt: createdAt(),
+}, (t) => [
+  uniqueIndex("quotation_versions_version_key").on(t.quotationId, t.version),
+  check("quotation_versions_amount_check", sql`${t.totalAmount} >= 0`),
+]);
+
+// ---------- RFQ and tenders ----------
+
+export const tenderKind = pgEnum("tender_kind", ["rfq", "tender"]);
+export const tenderStatus = pgEnum("tender_status", ["preparing", "submitted", "won", "lost", "withdrawn"]);
+
+/** Requests for quotation and public tenders EW Travel answers. Documents are `files` with entity_type 'tender_document'. */
+export const tenders = pgTable("tenders", {
+  id: id(),
+  reference: text().notNull().unique(),
+  kind: tenderKind().notNull(),
+  status: tenderStatus().notNull().default("preparing"),
+  title: text().notNull(),
+  /** The buyer's own number for the tender, as printed on their documents. */
+  issuerReference: text(),
+  issuer: text().notNull(),
+  organisationId: uuid().references(() => organisations.id),
+  closesAt: at().notNull(),
+  estimatedValue: money(),
+  assignedToId: uuid().references(() => users.id),
+  submittedAt: at(),
+  /** What happened: the award, the winning price, or why it was lost. */
+  result: text(),
+  decidedAt: at(),
+  notes: text(),
+  createdById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index().on(t.status, t.closesAt)]);
+
+// ---------- Groups and delegations ----------
+
+/**
+ * A group trip: the passenger list with rooms, and the day-by-day plan. `transfers` is
+ * [{ date, time, from, to, vehicle, note }] and `itinerary` is [{ date, title, details }].
+ */
+export const travelGroups = pgTable("travel_groups", {
+  id: id(),
+  reference: text().notNull().unique(),
+  name: text().notNull(),
+  organisationId: uuid().references(() => organisations.id),
+  bookingId: uuid().references(() => bookings.id),
+  destination: text().notNull(),
+  startsOn: date().notNull(),
+  endsOn: date().notNull(),
+  leaderName: text(),
+  leaderPhone: text(),
+  transfers: jsonb().notNull().default([]),
+  itinerary: jsonb().notNull().default([]),
+  notes: text(),
+  createdById: uuid().references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [check("travel_groups_dates_check", sql`${t.endsOn} >= ${t.startsOn}`)]);
+
+/** One passenger. People sharing a room have the same `room`. */
+export const groupMembers = pgTable("group_members", {
+  id: id(),
+  groupId: uuid().notNull().references(() => travelGroups.id, { onDelete: "cascade" }),
+  fullName: text().notNull(),
+  /** Delegate, leader, officer, guest: whatever the organisation calls them. */
+  role: text(),
+  phone: text(),
+  email: text(),
+  room: text(),
+  roomType: text(),
+  notes: text(),
+  position: integer().notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [index().on(t.groupId, t.position)]);
 
 // ---------- Website content ----------
 

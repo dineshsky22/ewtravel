@@ -78,6 +78,13 @@
       "when": 1798094210860,
       "tag": "0010_stored_files",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798523966565,
+      "tag": "0011_corporate_accounts",
+      "breakpoints": true
     }
   ]
 }

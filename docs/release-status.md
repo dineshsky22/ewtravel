@@ -15,10 +15,10 @@ accounts below are ready.
 | Activities and transport | A sample airport transfer with booking, and a sample activity that opens a partner's site |
 | Payments | Full payment, deposit and balance, refunds by staff, payment emails (demo payment page) |
 | My bookings | Booking details, vouchers and e-tickets, payment, cancellation and change requests |
-| Corporate travel | Quotation requests with documents and a reference by email |
+| Corporate travel | Quotation requests with documents and a reference by email; organisation accounts with roles; approval steps set per organisation; travel requests from officer to approver to quotation to booking, with the time of every step; quotation PDFs with versions; RFQ and tender records; group and delegation lists with rooms, transfers and itinerary (sample organisation) |
 | SOS | Emergency numbers by country with official source and checked date, without logging in |
 | Trip planner | Destination ideas, day-by-day plans, budget estimates and links to listings; emergencies go to the SOS page |
-| Staff admin | Bookings, requests, quotation requests, payments and refunds, products, promotions, content, SOS numbers, customers, staff, roles, audit log, flight sales |
+| Staff admin | Bookings, requests, quotation requests, organisations, travel requests, quotations, RFQ and tenders, groups, suppliers, payments and refunds, products, promotions, content, SOS numbers, customers, staff, roles, audit log, flight sales |
 
 ## Live in the iOS and Android app
 

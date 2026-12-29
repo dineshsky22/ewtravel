@@ -294,6 +294,24 @@ export async function inviteStaff(
   return { ok: true as const, userId: user.id };
 }
 
+/** A customer account made by staff for an organisation member. The person sets a password from the email (3 days). */
+export async function inviteCustomer(input: { fullName: string; email: string }, subject: string, actorId: string, info: RequestInfo) {
+  const [user] = await getDb()
+    .insert(users)
+    .values({ kind: "customer", email: input.email, fullName: input.fullName })
+    .onConflictDoNothing()
+    .returning({ id: users.id });
+  if (!user) return { ok: false as const };
+  const token = await issueToken(user.id, "password_reset", STAFF_INVITE_LIFETIME);
+  await audit({ actorId, action: "customer.invited", entityType: "user", entityId: user.id, after: { email: input.email, fullName: input.fullName }, ip: info.ip });
+  await sendMail({
+    to: input.email,
+    subject,
+    text: `Hello ${input.fullName},\n\nEW Travel made an account for you.\nSet your password here:\n${siteUrl()}/reset-password?token=${token}\n\nThe link works for 3 days.`,
+  });
+  return { ok: true as const, userId: user.id };
+}
+
 export async function roleIdsByKey(keys: string[]) {
   if (!keys.length) return [];
   return getDb().select({ id: roles.id, key: roles.key }).from(roles).where(inArray(roles.key, keys));

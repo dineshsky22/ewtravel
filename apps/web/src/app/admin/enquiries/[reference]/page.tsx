@@ -4,15 +4,17 @@ import { requireStaff } from "@/lib/auth/current";
 import { dateMY, dateTimeMY } from "@/lib/bookings/labels";
 import { ENQUIRY_STATUSES, ORGANISATION_TYPES, TRAVEL_TYPES, labelOf } from "@/lib/corporate/labels";
 import { getEnquiry } from "@/lib/corporate/service";
+import { quotationsForEnquiry } from "@/lib/corporate/quotations";
 import { EnquiryStatusForm } from "./form";
 
 const day = (d: string | null) => (d ? dateMY(new Date(`${d}T00:00:00+08:00`)) : "—");
 const size = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
 
 export default async function AdminEnquiryPage({ params }: { params: Promise<{ reference: string }> }) {
-  await requireStaff("enquiries.manage");
+  const user = await requireStaff("enquiries.manage");
   const q = await getEnquiry((await params).reference);
   if (!q) notFound();
+  const quotes = user.permissions.has("corporate.manage") ? await quotationsForEnquiry(q.id) : [];
   const rows: [string, React.ReactNode][] = [
     ...(q.kind === "package"
       ? [["Package", q.productSlug ? <a href={`/products/${q.productSlug}`} className="text-sky-800 underline">{q.destination}</a> : q.destination] as [string, React.ReactNode]]
@@ -52,6 +54,16 @@ export default async function AdminEnquiryPage({ params }: { params: Promise<{ r
           </ul>
         ) : <p className="mt-2 text-sm text-slate-600">No documents were attached.</p>}
       </section>
+      {user.permissions.has("corporate.manage") ? (
+        <section aria-labelledby="quotes">
+          <h2 id="quotes" className="text-lg font-semibold">Quotations</h2>
+          <ul className="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white text-sm">
+            {quotes.map((x) => <li key={x.number} className="px-4 py-2"><Link href={`/admin/quotations/${x.number}`} className="text-sky-800 underline">{x.number}</Link> version {x.latestVersion}, {x.status}</li>)}
+            {quotes.length === 0 ? <li className="px-4 py-3 text-slate-500">None yet.</li> : null}
+          </ul>
+          {q.status !== "closed" ? <Link href={`/admin/quotations/new?enquiry=${q.reference}`} className="mt-3 inline-block rounded-full bg-sky-900 px-5 py-2 text-sm font-semibold text-white">Make a quotation</Link> : null}
+        </section>
+      ) : null}
       <section aria-labelledby="handle">
         <h2 id="handle" className="mb-2 text-lg font-semibold">Follow-up</h2>
         <EnquiryStatusForm reference={q.reference} status={q.status} staffNote={q.staffNote ?? ""} />

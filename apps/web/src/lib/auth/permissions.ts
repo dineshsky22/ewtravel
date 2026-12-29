@@ -13,6 +13,8 @@ export const PERMISSIONS = {
   "bookings.manage": "Create and change bookings",
   "cases.manage": "Handle cancellation and change requests",
   "enquiries.manage": "Handle corporate quotation requests",
+  "corporate.manage": "Manage organisation accounts, travel requests, quotations, tenders and groups",
+  "suppliers.manage": "Add suppliers and change their details",
   "payments.read": "See payments",
   "payments.refund": "Approve refunds",
   "products.manage": "Create and publish products",
@@ -50,7 +52,7 @@ export const ROLES: readonly RoleDefinition[] = [
     key: "booking_staff",
     name: "Booking staff",
     description: "Handles bookings, changes and cancellations for customers.",
-    permissions: ["admin.access", "users.read", "bookings.read", "bookings.manage", "cases.manage", "enquiries.manage", "payments.read"],
+    permissions: ["admin.access", "users.read", "bookings.read", "bookings.manage", "cases.manage", "enquiries.manage", "corporate.manage", "payments.read"],
   },
   {
     key: "finance",
@@ -62,7 +64,7 @@ export const ROLES: readonly RoleDefinition[] = [
     key: "content_editor",
     name: "Content editor",
     description: "Edits products and website content.",
-    permissions: ["admin.access", "products.manage", "content.manage", "promotions.manage", "sos.manage"],
+    permissions: ["admin.access", "products.manage", "suppliers.manage", "content.manage", "promotions.manage", "sos.manage"],
   },
   {
     key: "support",

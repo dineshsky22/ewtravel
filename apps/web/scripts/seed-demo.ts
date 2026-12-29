@@ -1,9 +1,11 @@
-// Test suppliers and products for development, one of each supplier connection, and sample holiday packages. Refuses to run on a real database server
+// Test suppliers and products for development, one of each supplier connection, sample holiday packages and a corporate demo. Refuses to run on a real database server
 // unless ALLOW_DEMO_DATA=true. Safe to run again: it skips what is already there.
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
+import { hashPassword, newPassword } from "../src/lib/auth/crypto.ts";
+import { newBookingReference, newGroupReference, newQuotationNumber, newTenderReference, newTravelRequestReference } from "../src/lib/bookings/reference.ts";
 import { openDb, schema } from "./db.ts";
 
 if (!process.env.DATABASE_URL?.startsWith("pglite://") && process.env.ALLOW_DEMO_DATA !== "true") {
@@ -11,7 +13,10 @@ if (!process.env.DATABASE_URL?.startsWith("pglite://") && process.env.ALLOW_DEMO
   process.exit(1);
 }
 const { db, close } = await openDb();
-const { suppliers, products, productTranslations, sosCountries, emergencyContacts, files, storedFiles, contentItems } = schema;
+const {
+  suppliers, products, productTranslations, sosCountries, emergencyContacts, files, storedFiles, contentItems, users, organisations, organisationMembers,
+  approvalSteps, travelRequests, approvals, quotations, quotationVersions, bookings, bookingItems, tenders, travelGroups, groupMembers,
+} = schema;
 
 const DEMO = [
   {
@@ -406,6 +411,129 @@ try {
       await db.insert(contentItems).values({ id, kind: "article", status: "published", slug: a.slug, titleEn: a.en, summaryEn: a.summaryEn, bodyEn: a.bodyEn, position, publishAt: new Date(Date.now() - 86_400_000), imageFileId: await storePhoto(a.photo, id) });
     }
     console.log("Added articles");
+  }
+  // Corporate demo: two suppliers handled by hand, an organisation with a two-step approval, requests at each stage,
+  // a quotation with two versions turned into a booking, tenders and a delegation. Added once, by organisation name.
+  for (const s of [
+    { name: "Seri Coach Charter (demo)", connection: "manual" as const, productTypes: ["transport" as const], contactName: "Operations desk", contactEmail: "ops@coach.example", contactPhone: "+60 3-1111 2222", settings: { notes: "Sample supplier. Book coaches at least 7 days ahead." } },
+    { name: "Harbour View Hotels (demo)", connection: "manual" as const, productTypes: ["hotel" as const], contactName: "Group sales", contactEmail: "groups@hotels.example", contactPhone: "+60 3-3333 4444", settings: { notes: "Sample supplier. Group rates from 10 rooms." } },
+  ]) {
+    const [had] = await db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.name, s.name));
+    if (!had) { await db.insert(suppliers).values(s); console.log(`Added supplier: ${s.name}`); }
+  }
+  const ORG = "Harmoni Energy Sdn. Bhd. (demo)";
+  const [hadOrg] = await db.select({ id: organisations.id }).from(organisations).where(eq(organisations.name, ORG));
+  if (!hadOrg) {
+    const ago = (days: number, hours = 0) => new Date(Date.now() - days * 86_400_000 - hours * 3_600_000);
+    const [org] = await db.insert(organisations).values({ name: ORG, type: "company", registrationNumber: "201901000001 (demo)", address: "Level 12, Menara Contoh, Kuala Lumpur", billingEmail: "accounts@harmoni.example", phone: "+60 3-5555 6666" }).returning({ id: organisations.id });
+    const [org2] = await db.insert(organisations).values({ name: "Institut Latihan Pelangi (demo)", type: "education", billingEmail: "bendahari@pelangi.example" }).returning({ id: organisations.id });
+    await db.insert(approvalSteps).values([
+      { organisationId: org!.id, position: 1, name: "Head of department", role: "approver" },
+      { organisationId: org!.id, position: 2, name: "Finance check", role: "finance" },
+    ]);
+    const password = newPassword();
+    const passwordHash = await hashPassword(password);
+    const person = async (email: string, fullName: string, roles: ("requester" | "approver" | "finance" | "org_admin")[], jobTitle: string, organisationId = org!.id) => {
+      let [u] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
+      u ??= (await db.insert(users).values({ email, fullName, passwordHash, emailVerifiedAt: new Date() }).returning({ id: users.id }))[0];
+      await db.insert(organisationMembers).values({ organisationId, userId: u!.id, roles, jobTitle }).onConflictDoNothing();
+      return u!.id;
+    };
+    const officer = await person("officer@harmoni.example", "Aisyah Rahman", ["requester"], "Travel coordinator");
+    const head = await person("head@harmoni.example", "Daniel Wong", ["approver"], "Head of Engineering");
+    const finance = await person("finance@harmoni.example", "Priya Nair", ["finance"], "Finance manager");
+    await person("admin@pelangi.example", "Hafiz Osman", ["org_admin", "requester"], "Pegawai Tadbir", org2!.id);
+    const steps = [{ position: 1, name: "Head of department", role: "approver" }, { position: 2, name: "Finance check", role: "finance" }];
+
+    // 1. The whole way: sent, approved twice, quoted twice, accepted and booked.
+    const [r1] = await db.insert(travelRequests).values({
+      reference: newTravelRequestReference(), organisationId: org!.id, requestedById: officer, status: "booked", travelType: "group",
+      purpose: "Engineering delegation to the Tokyo energy expo", destination: "Tokyo, Japan", departOn: day(45), returnOn: day(50), travellers: 12,
+      projectReference: "HE-2027-EXPO", budget: 9000000, details: "12 engineers. Return flights from KLIA, 5 nights near the expo, expo passes, airport coach both ways.",
+      steps, currentStep: 3, submittedAt: ago(12), approvedAt: ago(10, 20), quotedAt: ago(9), bookedAt: ago(6), submissionKey: randomUUID(),
+    }).returning();
+    await db.insert(approvals).values([
+      { travelRequestId: r1!.id, position: 1, stepName: "Head of department", decision: "approved", decidedById: head, comment: "Approved for the full team.", decidedAt: ago(11, 22) },
+      { travelRequestId: r1!.id, position: 2, stepName: "Finance check", decision: "approved", decidedById: finance, comment: "Within the expo budget.", decidedAt: ago(10, 20) },
+    ]);
+    const v1 = [
+      { description: "Return flights KUL-HND, economy", quantity: 12, unitAmount: 285000 },
+      { description: "Hotel, 5 nights, twin sharing (6 rooms)", quantity: 6, unitAmount: 420000 },
+      { description: "Expo passes", quantity: 12, unitAmount: 45000 },
+      { description: "Airport coach, both ways", quantity: 1, unitAmount: 380000 },
+    ];
+    const v2 = [{ ...v1[0]!, unitAmount: 268000 }, v1[1]!, v1[2]!, v1[3]!, { description: "Group dinner on arrival", quantity: 12, unitAmount: 15000 }];
+    const sum = (l: typeof v1) => l.reduce((s, x) => s + x.quantity * x.unitAmount, 0);
+    const [q1] = await db.insert(quotations).values({
+      number: newQuotationNumber(), status: "accepted", organisationId: org!.id, travelRequestId: r1!.id, contactName: "Aisyah Rahman", contactEmail: "officer@harmoni.example",
+      latestVersion: 2, acceptedVersion: 2, acceptedAt: ago(6), acceptedById: officer, createdAt: ago(9, 2),
+    }).returning();
+    await db.insert(quotationVersions).values([
+      { quotationId: q1!.id, version: 1, title: "Tokyo energy expo delegation, 12 travellers", lines: v1, totalAmount: sum(v1), validUntil: day(20), notes: "Sample quotation. Flights held until the valid date.", sentAt: ago(9), createdAt: ago(9, 2) },
+      { quotationId: q1!.id, version: 2, title: "Tokyo energy expo delegation, 12 travellers", lines: v2, totalAmount: sum(v2), validUntil: day(20), notes: "Sample quotation. Lower group fare, and a welcome dinner added as asked.", sentAt: ago(7), createdAt: ago(7, 3) },
+    ]);
+    const [b1] = await db.insert(bookings).values({
+      reference: newBookingReference(), customerId: officer, source: "web", contactName: "Aisyah Rahman", contactEmail: "officer@harmoni.example",
+      customerNote: `From quotation ${q1!.number} version 2`, status: "confirmed", currency: "MYR", totalAmount: sum(v2), organisationId: org!.id, quotationId: q1!.id,
+      projectReference: "HE-2027-EXPO", createdAt: ago(6),
+    }).returning();
+    await db.insert(bookingItems).values({
+      bookingId: b1!.id, type: "package", title: "Tokyo energy expo delegation, 12 travellers", startsAt: new Date(`${day(45)}T00:00:00+08:00`), endsAt: new Date(`${day(50)}T00:00:00+08:00`),
+      quantity: 12, amount: sum(v2), fulfilmentStatus: "confirmed",
+      snapshot: { title: "Tokyo energy expo delegation", unitAmount: sum(v2), startsOn: day(45), inclusions: v2.map((l) => `${l.quantity} × ${l.description}`), cancellationPolicy: "As in the quotation.", lines: v2.map((l, i) => ({ key: `line${i + 1}`, label: l.description, amount: l.unitAmount, quantity: l.quantity })) },
+    });
+    await db.update(quotations).set({ bookingId: b1!.id }).where(eq(quotations.id, q1!.id));
+
+    // 2. Waiting for the finance step. 3. Approved and waiting for EW Travel's quotation.
+    const [r2] = await db.insert(travelRequests).values({
+      reference: newTravelRequestReference(), organisationId: org!.id, requestedById: officer, travelType: "domestic", purpose: "Site visit, Bintulu plant",
+      destination: "Bintulu, Sarawak", departOn: day(20), returnOn: day(22), travellers: 3, projectReference: "HE-OPS-114", budget: 900000,
+      details: "3 engineers, return flights from KUL and 2 nights near the plant. Car hire for 3 days.", steps, currentStep: 2, submittedAt: ago(2), submissionKey: randomUUID(),
+    }).returning();
+    await db.insert(approvals).values({ travelRequestId: r2!.id, position: 1, stepName: "Head of department", decision: "approved", decidedById: head, decidedAt: ago(1, 5) });
+    const [r3] = await db.insert(travelRequests).values({
+      reference: newTravelRequestReference(), organisationId: org!.id, requestedById: officer, status: "approved", travelType: "international", purpose: "Supplier meeting in Singapore",
+      destination: "Singapore", departOn: day(30), returnOn: day(31), travellers: 2, details: "2 managers, 1 night near Marina Bay, morning flight out and evening back.",
+      steps, currentStep: 3, submittedAt: ago(4), approvedAt: ago(3), submissionKey: randomUUID(),
+    }).returning();
+    await db.insert(approvals).values([
+      { travelRequestId: r3!.id, position: 1, stepName: "Head of department", decision: "approved", decidedById: head, decidedAt: ago(3, 8) },
+      { travelRequestId: r3!.id, position: 2, stepName: "Finance check", decision: "approved", decidedById: finance, comment: "OK.", decidedAt: ago(3) },
+    ]);
+
+    // RFQ and tenders.
+    const [staff] = await db.select({ id: users.id }).from(users).where(eq(users.kind, "staff")).limit(1);
+    await db.insert(tenders).values([
+      { reference: newTenderReference(), kind: "tender", title: "Official travel management services, 2027 to 2029 (sample)", issuer: "State agency (demo)", issuerReference: "SAMPLE/T/2027/08", closesAt: new Date(`${day(5)}T12:00:00+08:00`), estimatedValue: 250000000, assignedToId: staff?.id ?? null, notes: "Sample record. Need audited accounts and 3 references." },
+      { reference: newTenderReference(), kind: "rfq", title: "Year-end staff retreat, 80 people (sample)", issuer: ORG, organisationId: org!.id, status: "won", closesAt: ago(20), submittedAt: ago(22), decidedAt: ago(15), estimatedValue: 18000000, assignedToId: staff?.id ?? null, result: "Won at RM 172,400. Contract signed." },
+    ]);
+
+    // A delegation with rooms, transfers and the plan, linked to the booking above.
+    const names = ["Aisyah Rahman", "Daniel Wong", "Lim Wei Jie", "Nurul Huda", "Arjun Pillai", "Tan Mei Ling", "Faizal Hassan", "Siti Aminah", "Kevin Lau", "Rajesh Kumar", "Chong Li Na", "Amir Firdaus"];
+    const [g] = await db.insert(travelGroups).values({
+      reference: newGroupReference(), name: "Harmoni Energy delegation to Tokyo (demo)", organisationId: org!.id, bookingId: b1!.id, destination: "Tokyo, Japan",
+      startsOn: day(45), endsOn: day(50), leaderName: "Daniel Wong", leaderPhone: "+60 12-000 0002",
+      transfers: [
+        { date: day(45), time: "07:00", from: "KLIA Terminal 1", to: "Flight to HND", vehicle: "", note: "Meet at row H, 3 hours before." },
+        { date: day(45), time: "16:30", from: "Haneda airport", to: "Hotel", vehicle: "45-seat coach", note: "Driver holds an EW Travel sign." },
+        { date: day(50), time: "09:00", from: "Hotel", to: "Haneda airport", vehicle: "45-seat coach", note: "" },
+      ],
+      itinerary: [
+        { date: day(45), title: "Fly to Tokyo", details: "Arrive in the afternoon, check in, welcome dinner." },
+        { date: day(46), title: "Expo day 1", details: "Opening keynote and exhibition halls." },
+        { date: day(47), title: "Expo day 2", details: "Partner meetings." },
+        { date: day(48), title: "Plant visit", details: "Coach to the partner's plant, lunch included." },
+        { date: day(49), title: "Free day", details: "" },
+        { date: day(50), title: "Fly home", details: "Check out by 08:30." },
+      ],
+      notes: "Sample group. One vegetarian, one halal meal request.",
+    }).returning();
+    await db.insert(groupMembers).values(names.map((fullName, i) => ({
+      groupId: g!.id, fullName, role: i === 1 ? "Leader" : "Delegate", room: String(101 + Math.floor(i / 2)), roomType: "Twin", position: i,
+      phone: `+60 12-000 00${String(i + 1).padStart(2, "0")}`, notes: i === 3 ? "Vegetarian" : i === 6 ? "Halal meals" : null,
+    })));
+    console.log(`Added corporate demo: ${ORG} with 3 requests, a quotation, a booking, 2 tenders and a group`);
+    console.log(`Demo organisation logins (password for all: ${password}): officer@harmoni.example, head@harmoni.example, finance@harmoni.example, admin@pelangi.example`);
   }
 } finally {
   await close();

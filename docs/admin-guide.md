@@ -9,9 +9,9 @@ parts of the admin their role allows.
 | --- | --- |
 | Super admin | Everything, including giving or removing any role |
 | Admin | Everything except the super admin role |
-| Booking staff | Bookings, cancellation and change requests, quotation requests, payments (view) |
+| Booking staff | Bookings, cancellation and change requests, quotation requests, organisations, travel requests, quotations, RFQ and tenders, groups, payments (view) |
 | Finance | Payments, refunds, the audit log and sales reports |
-| Content editor | Products, holiday packages, promotions, homepage content and SOS numbers |
+| Content editor | Products, holiday packages, suppliers, promotions, homepage content and SOS numbers |
 | Customer support | Looks up customers, bookings and payments. Read only |
 
 A super admin adds staff under Staff, Add staff, and gives roles under Roles. Every change staff make is written to
@@ -52,7 +52,74 @@ Hotel bookings with free cancellation are cancelled by the customer directly whi
 Corporate and government requests from the Corporate travel page, and quote or enquiry requests for holiday packages,
 arrive here with a reference starting `QR-`. The customer receives the reference by email straight away. Open a
 request to read it, download the attached documents, set its status (New, In progress, Quoted, Closed) and keep a
-staff note.
+staff note. Make a quotation opens a quotation for the request (see Quotations).
+
+## Organisations
+
+Companies, government bodies and institutions with their own accounts. Add an organisation, then add its people by
+work email and give each one or more roles:
+
+- **Requesting officer** sends travel requests.
+- **Approving officer** and **Finance officer** decide approval steps.
+- **Organisation admin** sends requests and accepts quotations.
+
+Someone without an EW Travel account gets one, with an email to set a password (the link works for 3 days). A person
+belongs to one organisation. A staff email cannot be added.
+
+**Approval steps** follow the organisation's own procedure: up to 5 steps in order, each decided by an approving or a
+finance officer. With no steps, a request is approved as soon as it is sent. Changing the steps affects new requests
+only. Nobody approves their own request.
+
+The organisation's people use **My organisation** (`/account/organisation`) on the website to send requests, approve
+them, see and download quotations, accept or decline them, and see their group trips.
+
+## Travel requests
+
+Requests sent by organisation officers, with a reference starting `TR-`. The list opens on requests that are approved
+and ready for a quotation. Each request shows its approval steps and a history with the time of every step: sent, each
+approval, each quotation version sent, the acceptance and the booking.
+
+## Quotations
+
+A quotation (`QT-`) starts from an approved travel request or a quotation request. Write one line per item:
+`description | quantity | unit price`, for example `Return flights KUL-NRT | 12 | 2450.00`. Add a validity date and
+notes; the total is worked out for you.
+
+- A quotation is a draft until you press **Send**. An organisation sees it in its account and gets an email. For a
+  quotation request from the website, download the PDF and attach it to your reply.
+- To change prices or items, save a **new version**. Earlier versions stay exactly as they were sent, and every
+  version has its own PDF.
+- The organisation accepts the newest sent version online. When a customer accepts by email or letter, record it with
+  **Accept and make the booking** and say how they accepted.
+- Accepting makes the booking straight away, with the organisation and its project reference. It appears in Bookings
+  and in the officer's My bookings.
+- **Mark as declined** closes the quotation; the request goes back to waiting for a quotation.
+
+## RFQ and tenders
+
+Requests for quotation and tenders EW Travel answers (`TD-`): who issued it, their reference, the closing date and
+time, the estimated value, the staff member assigned and the documents. Open records are sorted by closing date, and
+those closing within 3 days are marked. Set the status as it moves: Preparing, Submitted, then Won, Lost or Withdrawn.
+Won and lost need the result, such as the award or the reason.
+
+## Groups and delegations
+
+A group trip (`GP-`) holds the passenger list, rooms, transfers and the day-by-day plan. Paste lists straight from a
+spreadsheet, one row per line, with columns split by `|` or a tab:
+
+- Passengers: `name | role | phone | email | room | room type | notes`. People with the same room share it.
+- Transfers: `date | time | from | to | vehicle | note`.
+- Itinerary: `date | title | details`.
+
+Download the group sheet (PDF) for the leader and the ground team, or the passenger list (CSV). A group linked to an
+organisation also shows in that organisation's account.
+
+## Suppliers
+
+Every supplier EW Travel buys from, with how it is connected: manual (staff confirm each booking), online (bookings go
+to the supplier's system through its adapter) or affiliate (the customer books on the supplier's site). Keep the
+contact person and notes such as terms and commission here. API keys are server settings and never go in the admin.
+A stopped supplier's products cannot be booked.
 
 ## Payments
 
